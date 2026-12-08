@@ -4,16 +4,22 @@
 
 **纯托管 .NET 字体库：读写 TTF / OTF（SFNT），读 WOFF、读写 WOFF2，解析 `glyf` 与 CFF1 Type 2 轮廓，编辑字形后重新生成 TrueType 或 OpenType CFF 字体。**
 
-`Sang.Fonts` 面向 NuGet 独立发布，Apache-2.0，**零 NuGet 依赖、零原生库**：不链 FreeType、libwoff2 或 fontTools，Windows / Linux / macOS 行为一致。它不负责渲染和排版，只负责把字体文件拆开、改掉、再拼回去。
+`Sang.Fonts` **零 NuGet 依赖、零原生库**：不链 FreeType、libwoff2 或 fontTools，Windows / Linux / macOS 行为一致。它不负责渲染和排版，只负责把字体文件拆开、改掉、再拼回去。
 
 > Pure-managed .NET font library: read/write TTF/OTF (SFNT), decode WOFF, encode & decode WOFF2, parse `glyf` and CFF1 Type 2 charstrings, edit glyphs and rebuild TrueType/OpenType fonts. No native dependencies.
 
 ## 引用
 
-不作为 NuGet 包发布，按项目引用：
+直接安装：
 
 ```powershell
-dotnet add reference ..\backend\src\Sang.Fonts\Sang.Fonts.csproj
+dotnet add package Sang.Fonts
+```
+
+按项目引用：
+
+```powershell
+dotnet add reference src\Sang.Fonts\Sang.Fonts.csproj
 ```
 
 目标框架为 `net10.0` 和 `net11.0`；版本 0.1.0，API 仍可能调整。
