@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Sang.Fonts/Sang.Fonts.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Sang.Fonts.Baseline/Sang.Fonts.Baseline.csproj" />
+    <Project Path="tests/Sang.Fonts.Tests/Sang.Fonts.Tests.csproj" />
+  </Folder>
+</Solution>
