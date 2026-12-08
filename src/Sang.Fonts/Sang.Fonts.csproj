@@ -13,6 +13,9 @@
     <PackageTags>font;fonts;truetype;opentype;ttf;otf;sfnt;ttc;woff;woff2;cff;glyf;charstring;glyph;glyph-outline;font-parser;font-editor;font-builder;cmap;name-table;font-converter</PackageTags>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
+    <RepositoryType>git</RepositoryType>
+	<RepositoryUrl>https://github.com/sangyuxiaowu/SangFonts</RepositoryUrl>
+	<PackageProjectUrl>https://github.com/sangyuxiaowu/SangFonts</PackageProjectUrl>
     <Copyright>Copyright © 2026 SangSQ</Copyright>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>logo.png</PackageIcon>
