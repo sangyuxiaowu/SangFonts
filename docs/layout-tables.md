@@ -67,16 +67,17 @@
 
 ## `GPOS`
 
-允许的 lookup 类型：**1（SinglePos）、2（PairPos）、7（上下文）、8（链式上下文）、9（extension）**，且 9 只能转到这几类。子表格式：
+允许的 lookup 类型：**1（SinglePos）、2（PairPos）、4（MarkToBase）、5（MarkToLigature）、6（MarkToMark）、7（上下文）、8（链式上下文）、9（extension）**，且 9 只能转到这些定位类型。子表格式：
 
 - SinglePos format 1/2、PairPos format 1/2；
 - 上下文 7/8 的 format 1（字形序列）、2（类别）、3（coverage）；
-- `Device` 数值 format 1–3，含可为空的偏移、字对集合相对偏移、类别矩阵；
+- MarkToBase / MarkToLigature / MarkToMark subtable format 1，锚点 format 1（坐标）、2（轮廓点索引）、3（坐标 + `Device`）；
+- `Device` 数值及锚点调整 format 1–3，含可为空的偏移、字对集合相对偏移、类别矩阵；
 - lookup 标志里的 `USE_MARK_FILTERING_SET` 需要 `GDEF` 1.2 的标记字形集合，缺集合或索引越界即拒绝。
 
-拒绝：**3（cursive）、4（mark-to-base）、5（mark-to-ligature）、6（mark-to-mark）**，以及锚点里的 variation 值、`AttachList` 类附着。
+上下文 7/8 仍只允许调用 SinglePos / PairPos（类型 1/2），不允许嵌套调用 mark lookup。任何非空 mark 锚点引用的字形都禁止修改轮廓或度量；未被锚点引用的字形仍可编辑。format 2 的点索引会对照 TrueType 轮廓点数验证；该格式要求 TrueType 输入，且不能生成 CFF 输出。extension、coverage/array 数量、mark class、设备表边界和总验证工作量均会检查。
 
-现状口径：这四类锚点定位是真实字体里最常见的布局形态（几乎所有带变音符的拉丁字体都有 4/6），也是当前覆盖率的最大单点阻塞，排在 `../TODO.md` 的下一步计划里。**不要因为「我们自己生成的字体没有锚点」就把它当成不重要**——替代 Python 之后，工作室要面对的是用户上传的任意字体。
+拒绝：**3（cursive）**、锚点里的 variation 值，以及 `GDEF.AttachList` 类附着。静态 OFL Noto Sans Devanagari 样本和合成边界用例已验证 mark lookup 保留；固定文本 `अ़` 用 HarfBuzz 对拍源字体和重建 TTF 的 glyph ID、advance、offset。对照 `blwm` 关闭时 mark offset 从 `(-199, 94)` 变为 `(0, 0)`，确认样本实际触发了 mark 定位；样本来源、变体实例化与剥除 hinting 的处理见测试夹具 [NOTICE.txt](../tests/Sang.Fonts.Tests/Fixtures/gpos/NOTICE.txt)。
 
 ## `GSUB`
 
@@ -89,7 +90,7 @@
 这是所有布局表透传的核心约束，不要只看 GID：
 
 - `GDEF.AttachList` 引用轮廓**点索引**，替换轮廓后点序变了，附着点就指到别处；
-- `GDEF.LigCaretList` 与 `GPOS` 锚点用**字体单位坐标**，轮廓或 `lsb` 一变，位置就不对；
+- `GDEF.LigCaretList` 与 `GPOS` anchor format 1/3 用**字体单位坐标**，轮廓或 `lsb` 一变，位置就可能不对；`GPOS` format 2 则直接引用轮廓点索引；
 - `LTSH` 按 GID 逐字形存阈值，字形数或顺序变化即失效；
 - `VDMX` 存预计算高度，度量一变即失效；
 - `cvt `、`fpgm`、`prep` **不能**按「字形没有指令就没影响」处理：`prep` 能通过 `SCANCTRL` / `SCANTYPE` 改变 dropout，进而改变小字号渲染。

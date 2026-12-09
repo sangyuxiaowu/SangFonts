@@ -384,7 +384,7 @@ public sealed partial class FontEditorTests
 
         Assert.Equal(gdef, FontEditor.From(withGdef).BuildTrueType().GetTable("GDEF").ToArray());
         var gpos = SimplePairPositioning();
-        BinaryPrimitives.WriteUInt16BigEndian(gpos.AsSpan(18), 4);
+        BinaryPrimitives.WriteUInt16BigEndian(gpos.AsSpan(18), 3);
         var error = Assert.Throws<NotSupportedException>(() =>
             FontEditor.From(withGdef.WithTable("GPOS", gpos)));
         Assert.Contains("GPOS", error.Message);
@@ -407,6 +407,102 @@ public sealed partial class FontEditorTests
 
         editor.AddGlyph(Box(), 600, 0);
         Assert.Throws<NotSupportedException>(() => editor.RemoveGlyph(1));
+        Assert.Equal(gpos, editor.BuildTrueType().GetTable("GPOS").ToArray());
+        Assert.Equal(gpos, editor.BuildOpenTypeCff().GetTable("GPOS").ToArray());
+    }
+
+    [Theory]
+    [InlineData(4, 1, false)]
+    [InlineData(4, 2, false)]
+    [InlineData(4, 3, false)]
+    [InlineData(5, 1, false)]
+    [InlineData(5, 2, false)]
+    [InlineData(5, 3, false)]
+    [InlineData(6, 1, false)]
+    [InlineData(6, 2, false)]
+    [InlineData(6, 3, false)]
+    [InlineData(4, 3, true)]
+    [InlineData(5, 3, true)]
+    [InlineData(6, 3, true)]
+    public void PreservesGposMarkAttachmentsAndProtectsPointAnchors(
+        int lookupType, int anchorFormat, bool extension)
+    {
+        var source = FontEditor.Create(1000, "Gpos Mark Attachments", 800, -200);
+        source.AddGlyph(Box(), 600, 0);
+        source.AddGlyph(Box(), 600, 0);
+        source.AddGlyph(Box(), 600, 0);
+        var gpos = MarkAttachmentPositioning(lookupType, anchorFormat);
+        if (extension)
+        {
+            gpos = WrapGposExtension(gpos, lookupType);
+        }
+
+        var editor = FontEditor.From(source.BuildTrueType().WithTable("GPOS", gpos));
+
+        Assert.Equal(gpos, editor.BuildTrueType().GetTable("GPOS").ToArray());
+        Assert.Throws<NotSupportedException>(() => editor.ReplaceGlyphOutline(1, Box()));
+        Assert.Throws<NotSupportedException>(() => editor.ReplaceGlyphOutline(2, Box()));
+        Assert.Throws<NotSupportedException>(() => editor.SetGlyphMetrics(1, 601, 0));
+        editor.ReplaceGlyphOutline(3, Box());
+        editor.SetGlyphMetrics(3, 601, 0);
+        if (anchorFormat == 2)
+        {
+            Assert.Throws<NotSupportedException>(() => editor.BuildOpenTypeCff());
+        }
+        else
+        {
+            Assert.Equal(gpos, editor.BuildOpenTypeCff().GetTable("GPOS").ToArray());
+        }
+    }
+
+    [Fact]
+    public void ValidatesGposAnchorFormat3DeviceTables()
+    {
+        var source = FontEditor.Create(1000, "Gpos Anchor Devices", 800, -200);
+        source.AddGlyph(Box(), 600, 0);
+        source.AddGlyph(Box(), 600, 0);
+        var font = source.BuildTrueType();
+        var gpos = MarkAttachmentPositioning(4, 3, hasDevice: true);
+
+        Assert.Equal(gpos, FontEditor.From(font.WithTable("GPOS", gpos))
+            .BuildTrueType().GetTable("GPOS").ToArray());
+
+        var invalidDevice = (byte[])gpos.Clone();
+        BinaryPrimitives.WriteUInt16BigEndian(invalidDevice.AsSpan(70), 4);
+        Assert.Throws<NotSupportedException>(() => FontEditor.From(font.WithTable("GPOS", invalidDevice)));
+    }
+
+    [Fact]
+    public void RejectsMalformedGposMarkAttachmentsAndOutOfRangeAnchorPoints()
+    {
+        var source = FontEditor.Create(1000, "Gpos Mark Validation", 800, -200);
+        source.AddGlyph(Box(), 600, 0);
+        source.AddGlyph(Box(), 600, 0);
+        var font = source.BuildTrueType();
+
+        var invalidClass = MarkAttachmentPositioning(4, 1);
+        BinaryPrimitives.WriteUInt16BigEndian(invalidClass.AsSpan(52), 1);
+        Assert.Throws<InvalidDataException>(() => FontEditor.From(font.WithTable("GPOS", invalidClass)));
+
+        var invalidAnchor = MarkAttachmentPositioning(5, 3);
+        BinaryPrimitives.WriteUInt16BigEndian(invalidAnchor.AsSpan(56), 4);
+        Assert.Throws<NotSupportedException>(() => FontEditor.From(font.WithTable("GPOS", invalidAnchor)));
+
+        var invalidPoint = MarkAttachmentPositioning(6, 2, pointIndex: 4);
+        Assert.Throws<InvalidDataException>(() => FontEditor.From(font.WithTable("GPOS", invalidPoint)));
+
+        var cffFont = source.BuildOpenTypeCff();
+        var pointAnchor = MarkAttachmentPositioning(4, 2);
+        Assert.Throws<NotSupportedException>(() => FontEditor.From(cffFont.WithTable("GPOS", pointAnchor)));
+    }
+
+    [Fact]
+    public void PreservesRealDevanagariMarkPositioning()
+    {
+        var source = SfntFont.Read(File.ReadAllBytes(FixturePath("gpos/NotoSansDevanagari-Regular.ttf")));
+        var gpos = source.GetTable("GPOS").ToArray();
+        var editor = FontEditor.From(source);
+
         Assert.Equal(gpos, editor.BuildTrueType().GetTable("GPOS").ToArray());
         Assert.Equal(gpos, editor.BuildOpenTypeCff().GetTable("GPOS").ToArray());
     }
@@ -514,7 +610,7 @@ public sealed partial class FontEditorTests
         source.AddGlyph(Box(), 600, 0);
         var font = source.BuildTrueType();
         var gpos = SimplePairPositioning();
-        BinaryPrimitives.WriteUInt16BigEndian(gpos.AsSpan(18), 4);
+        BinaryPrimitives.WriteUInt16BigEndian(gpos.AsSpan(18), 3);
         Assert.Throws<NotSupportedException>(() => FontEditor.From(font.WithTable("GPOS", gpos)));
         BinaryPrimitives.WriteUInt16BigEndian(gpos.AsSpan(18), 2);
         BinaryPrimitives.WriteUInt16BigEndian(gpos.AsSpan(30), 0x0100);
@@ -1366,6 +1462,121 @@ public sealed partial class FontEditorTests
         BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(46), 1);
         BinaryPrimitives.WriteInt16BigEndian(data.AsSpan(48), -40);
         return data;
+    }
+
+    private static byte[] MarkAttachmentPositioning(
+        int lookupType, int anchorFormat, int pointIndex = 0, bool hasDevice = false)
+    {
+        if (lookupType is not (4 or 5 or 6))
+        {
+            throw new ArgumentOutOfRangeException(nameof(lookupType));
+        }
+
+        if (anchorFormat is not (1 or 2 or 3))
+        {
+            throw new ArgumentOutOfRangeException(nameof(anchorFormat));
+        }
+
+        var data = new List<byte>(new byte[26]);
+        data[1] = 1;
+        WriteU16(data, 4, 10);
+        WriteU16(data, 6, 12);
+        WriteU16(data, 8, 14);
+        WriteU16(data, 14, 1);
+        WriteU16(data, 16, 4);
+        WriteU16(data, 18, (ushort)lookupType);
+        WriteU16(data, 22, 1);
+        WriteU16(data, 24, 8);
+
+        const int subtable = 26;
+        data.AddRange(new byte[12]);
+        WriteU16(data, subtable, 1);
+        WriteU16(data, subtable + 6, 1);
+
+        WriteU16(data, subtable + 2, (ushort)(data.Count - subtable));
+        AppendCoverage(data, 1);
+        WriteU16(data, subtable + 4, (ushort)(data.Count - subtable));
+        AppendCoverage(data, 2);
+
+        WriteU16(data, subtable + 8, (ushort)(data.Count - subtable));
+        AppendU16(data, 1);
+        AppendU16(data, 0);
+        AppendU16(data, 6);
+        AppendAnchor(data, anchorFormat, pointIndex, hasDevice);
+
+        WriteU16(data, subtable + 10, (ushort)(data.Count - subtable));
+        var targetArray = data.Count;
+        AppendU16(data, 1);
+        AppendU16(data, 4);
+        if (lookupType == 5)
+        {
+            var attachment = data.Count;
+            AppendU16(data, 1);
+            AppendU16(data, 4);
+            AppendAnchor(data, anchorFormat, pointIndex, hasDevice);
+            WriteU16(data, targetArray + 2, (ushort)(attachment - targetArray));
+        }
+        else
+        {
+            AppendAnchor(data, anchorFormat, pointIndex, hasDevice);
+        }
+
+        return data.ToArray();
+    }
+
+    private static byte[] WrapGposExtension(byte[] gpos, int lookupType)
+    {
+        var data = new byte[gpos.Length + 8];
+        gpos.AsSpan(0, 26).CopyTo(data);
+        gpos.AsSpan(26).CopyTo(data.AsSpan(34));
+        BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(18), 9);
+        BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(26), 1);
+        BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(28), (ushort)lookupType);
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(30), 8);
+        return data;
+    }
+
+    private static void AppendCoverage(List<byte> data, ushort glyphId)
+    {
+        AppendU16(data, 1);
+        AppendU16(data, 1);
+        AppendU16(data, glyphId);
+    }
+
+    private static void AppendAnchor(List<byte> data, int format, int pointIndex, bool hasDevice)
+    {
+        AppendU16(data, (ushort)format);
+        AppendU16(data, 100);
+        AppendU16(data, 200);
+        if (format == 2)
+        {
+            AppendU16(data, (ushort)pointIndex);
+        }
+        else if (format == 3)
+        {
+            AppendU16(data, hasDevice ? (ushort)10 : (ushort)0);
+            AppendU16(data, hasDevice ? (ushort)10 : (ushort)0);
+            if (hasDevice)
+            {
+                AppendU16(data, 12);
+                AppendU16(data, 12);
+                AppendU16(data, 1);
+                AppendU16(data, 0);
+            }
+        }
+
+    }
+
+    private static void AppendU16(List<byte> data, ushort value)
+    {
+        data.Add((byte)(value >> 8));
+        data.Add((byte)value);
+    }
+
+    private static void WriteU16(List<byte> data, int offset, ushort value)
+    {
+        data[offset] = (byte)(value >> 8);
+        data[offset + 1] = (byte)value;
     }
 
     private static byte[] SyntheticGsub() => Convert.FromHexString(

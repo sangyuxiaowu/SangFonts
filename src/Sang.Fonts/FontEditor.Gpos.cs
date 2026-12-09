@@ -5,9 +5,15 @@ namespace Sang.Fonts;
 
 public sealed partial class FontEditor
 {
-    private static void ValidateStaticGpos(
-        ReadOnlySpan<byte> table, int glyphCount, bool hasGdef, int? markGlyphSetCount)
+    private static HashSet<int> ValidateStaticGpos(
+        ReadOnlySpan<byte> table,
+        int glyphCount,
+        bool hasGdef,
+        int? markGlyphSetCount,
+        out List<(int GlyphId, int PointIndex)> pointIndexReferences)
     {
+        var anchorGlyphs = new HashSet<int>();
+        pointIndexReferences = [];
         if (table.Length < 10)
         {
             throw new InvalidDataException("The GPOS header is truncated.");
@@ -44,7 +50,7 @@ public sealed partial class FontEditor
             var type = ReadGposU16(table, lookup);
             var flags = ReadGposU16(table, lookup + 2);
             var count = ReadGposU16(table, lookup + 4);
-            if (type is not (1 or 2 or 7 or 8 or 9) || (flags & 0x00E0) != 0 ||
+            if (type is not (1 or 2 or 4 or 5 or 6 or 7 or 8 or 9) || (flags & 0x00E0) != 0 ||
                 !hasGdef && (flags & 0xFF0E) != 0)
             {
                 throw new NotSupportedException("The GPOS lookup type or flags cannot be preserved.");
@@ -85,7 +91,7 @@ public sealed partial class FontEditor
 
                     actualType = ReadGposU16(table, position + 2);
                     var extension = ReadGposU32(table, position + 4);
-                    if (extension == 0 || actualType is not (1 or 2 or 7 or 8))
+                    if (extension == 0 || actualType is not (1 or 2 or 4 or 5 or 6 or 7 or 8))
                     {
                         throw new NotSupportedException("The GPOS extension lookup cannot be preserved.");
                     }
@@ -97,16 +103,28 @@ public sealed partial class FontEditor
                 {
                     ValidateGposContext(table, position, actualType, glyphCount, list, lookupCount, ref work);
                 }
+                else if (actualType is 4 or 5 or 6)
+                {
+                    ValidateGposMarkPositioning(
+                        table, position, actualType, glyphCount, ref work,
+                        anchorGlyphs, pointIndexReferences);
+                }
                 else
                 {
                     ValidateGposPositioning(table, position, actualType, glyphCount, ref work);
                 }
             }
         }
+
+        return anchorGlyphs;
     }
 
     private static void ValidateGposPositioning(
-        ReadOnlySpan<byte> table, long position, int type, int glyphCount, ref int work)
+        ReadOnlySpan<byte> table,
+        long position,
+        int type,
+        int glyphCount,
+        ref int work)
     {
         var format = ReadGposU16(table, position);
         var coverageOffset = ReadGposU16(table, position + 2);
@@ -235,6 +253,244 @@ public sealed partial class FontEditor
         else
         {
             throw new NotSupportedException("The GPOS pair-position format cannot be preserved.");
+        }
+    }
+
+    private static void ValidateGposMarkPositioning(
+        ReadOnlySpan<byte> table,
+        long position,
+        int type,
+        int glyphCount,
+        ref int work,
+        HashSet<int> anchorGlyphs,
+        List<(int GlyphId, int PointIndex)> pointIndexReferences)
+    {
+        if (ReadGposU16(table, position) != 1)
+        {
+            throw new NotSupportedException("The GPOS mark attachment format cannot be preserved.");
+        }
+
+        var markCoverageOffset = ReadGposU16(table, position + 2);
+        var targetCoverageOffset = ReadGposU16(table, position + 4);
+        var classCount = ReadGposU16(table, position + 6);
+        var markArrayOffset = ReadGposU16(table, position + 8);
+        var targetArrayOffset = ReadGposU16(table, position + 10);
+        if (markCoverageOffset == 0 || targetCoverageOffset == 0 ||
+            classCount == 0 || markArrayOffset == 0 || targetArrayOffset == 0)
+        {
+            throw new InvalidDataException("A GPOS mark attachment offset or class count is invalid.");
+        }
+
+        var markGlyphs = new List<int>();
+        var targetGlyphs = new List<int>();
+        ValidateGposCoverage(table, position + markCoverageOffset, glyphCount, ref work, markGlyphs);
+        ValidateGposCoverage(table, position + targetCoverageOffset, glyphCount, ref work, targetGlyphs);
+
+        var markArray = position + markArrayOffset;
+        ValidateGposMarkArray(
+            table, markArray, markGlyphs, classCount, ref work,
+            anchorGlyphs, pointIndexReferences);
+
+        var targetArray = position + targetArrayOffset;
+        if (type == 4)
+        {
+            ValidateGposBaseArray(
+                table, targetArray, targetGlyphs, classCount, ref work,
+                anchorGlyphs, pointIndexReferences);
+        }
+        else if (type == 5)
+        {
+            ValidateGposLigatureArray(
+                table, targetArray, targetGlyphs, classCount, ref work,
+                anchorGlyphs, pointIndexReferences);
+        }
+        else
+        {
+            ValidateGposMark2Array(
+                table, targetArray, targetGlyphs, classCount, ref work,
+                anchorGlyphs, pointIndexReferences);
+        }
+    }
+
+    private static void ValidateGposMarkArray(
+        ReadOnlySpan<byte> table,
+        long array,
+        List<int> glyphs,
+        int classCount,
+        ref int work,
+        HashSet<int> anchorGlyphs,
+        List<(int GlyphId, int PointIndex)> pointIndexReferences)
+    {
+        var count = ReadGposU16(table, array);
+        if (count != glyphs.Count)
+        {
+            throw new InvalidDataException("The GPOS mark coverage and array counts do not match.");
+        }
+
+        RequireGposRange(table, array + 2, count * 4L);
+        ConsumeGposWork(ref work, count);
+        for (var index = 0; index < count; index++)
+        {
+            var record = array + 2 + index * 4L;
+            var markClass = ReadGposU16(table, record);
+            if (markClass >= classCount)
+            {
+                throw new InvalidDataException("A GPOS mark class is outside the declared class range.");
+            }
+
+            ValidateGposAnchor(
+                table, array, ReadGposU16(table, record + 2), glyphs[index], ref work,
+                anchorGlyphs, pointIndexReferences);
+        }
+    }
+
+    private static void ValidateGposBaseArray(
+        ReadOnlySpan<byte> table,
+        long array,
+        List<int> glyphs,
+        int classCount,
+        ref int work,
+        HashSet<int> anchorGlyphs,
+        List<(int GlyphId, int PointIndex)> pointIndexReferences)
+    {
+        var count = ReadGposU16(table, array);
+        if (count != glyphs.Count)
+        {
+            throw new InvalidDataException("The GPOS base coverage and array counts do not match.");
+        }
+
+        RequireGposRange(table, array + 2, (long)count * classCount * 2);
+        ConsumeGposWork(ref work, (long)count * classCount);
+        for (var glyphIndex = 0; glyphIndex < count; glyphIndex++)
+        {
+            for (var markClass = 0; markClass < classCount; markClass++)
+            {
+                var offset = array + 2 + ((long)glyphIndex * classCount + markClass) * 2;
+                ValidateGposAnchor(
+                    table, array, ReadGposU16(table, offset), glyphs[glyphIndex], ref work,
+                    anchorGlyphs, pointIndexReferences);
+            }
+        }
+    }
+
+    private static void ValidateGposLigatureArray(
+        ReadOnlySpan<byte> table,
+        long array,
+        List<int> glyphs,
+        int classCount,
+        ref int work,
+        HashSet<int> anchorGlyphs,
+        List<(int GlyphId, int PointIndex)> pointIndexReferences)
+    {
+        var count = ReadGposU16(table, array);
+        if (count != glyphs.Count)
+        {
+            throw new InvalidDataException("The GPOS ligature coverage and array counts do not match.");
+        }
+
+        RequireGposRange(table, array + 2, count * 2L);
+        ConsumeGposWork(ref work, count);
+        for (var glyphIndex = 0; glyphIndex < count; glyphIndex++)
+        {
+            var relative = ReadGposU16(table, array + 2 + glyphIndex * 2L);
+            if (relative == 0)
+            {
+                throw new InvalidDataException("A GPOS ligature attachment offset is invalid.");
+            }
+
+            var attachment = array + relative;
+            var componentCount = ReadGposU16(table, attachment);
+            if (componentCount == 0)
+            {
+                throw new InvalidDataException("A GPOS ligature attachment has no components.");
+            }
+
+            RequireGposRange(table, attachment + 2, (long)componentCount * classCount * 2);
+            ConsumeGposWork(ref work, (long)componentCount * classCount);
+            for (var component = 0; component < componentCount; component++)
+            {
+                for (var markClass = 0; markClass < classCount; markClass++)
+                {
+                    var offset = attachment + 2 + ((long)component * classCount + markClass) * 2;
+                    ValidateGposAnchor(
+                        table, attachment, ReadGposU16(table, offset), glyphs[glyphIndex], ref work,
+                        anchorGlyphs, pointIndexReferences);
+                }
+            }
+        }
+    }
+
+    private static void ValidateGposMark2Array(
+        ReadOnlySpan<byte> table,
+        long array,
+        List<int> glyphs,
+        int classCount,
+        ref int work,
+        HashSet<int> anchorGlyphs,
+        List<(int GlyphId, int PointIndex)> pointIndexReferences)
+    {
+        var count = ReadGposU16(table, array);
+        if (count != glyphs.Count)
+        {
+            throw new InvalidDataException("The GPOS mark-to-mark coverage and array counts do not match.");
+        }
+
+        RequireGposRange(table, array + 2, (long)count * classCount * 2);
+        ConsumeGposWork(ref work, (long)count * classCount);
+        for (var glyphIndex = 0; glyphIndex < count; glyphIndex++)
+        {
+            for (var markClass = 0; markClass < classCount; markClass++)
+            {
+                var offset = array + 2 + ((long)glyphIndex * classCount + markClass) * 2;
+                ValidateGposAnchor(
+                    table, array, ReadGposU16(table, offset), glyphs[glyphIndex], ref work,
+                    anchorGlyphs, pointIndexReferences);
+            }
+        }
+    }
+
+    private static void ValidateGposAnchor(
+        ReadOnlySpan<byte> table,
+        long parent,
+        ushort relative,
+        int glyphId,
+        ref int work,
+        HashSet<int> anchorGlyphs,
+        List<(int GlyphId, int PointIndex)> pointIndexReferences)
+    {
+        if (relative == 0)
+        {
+            return;
+        }
+
+        ConsumeGposWork(ref work, 1);
+        anchorGlyphs.Add(glyphId);
+        var anchor = parent + relative;
+        var format = ReadGposU16(table, anchor);
+        _ = ReadGposU16(table, anchor + 2);
+        _ = ReadGposU16(table, anchor + 4);
+        if (format == 2)
+        {
+            var pointIndex = ReadGposU16(table, anchor + 6);
+            pointIndexReferences.Add((glyphId, pointIndex));
+        }
+        else if (format == 3)
+        {
+            var xDevice = ReadGposU16(table, anchor + 6);
+            var yDevice = ReadGposU16(table, anchor + 8);
+            if (xDevice != 0)
+            {
+                ValidateLayoutDevice(table, anchor + xDevice);
+            }
+
+            if (yDevice != 0)
+            {
+                ValidateLayoutDevice(table, anchor + yDevice);
+            }
+        }
+        else if (format != 1)
+        {
+            throw new NotSupportedException("The GPOS anchor format cannot be preserved.");
         }
     }
 

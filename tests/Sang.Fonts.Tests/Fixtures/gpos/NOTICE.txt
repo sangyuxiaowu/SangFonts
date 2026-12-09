@@ -1,0 +1,8 @@
+Noto Sans Devanagari source: Google Fonts, ofl/notosansdevanagari,
+commit 163f04bddc5a96fc523e4080466cac5c588f6594.
+License: SIL Open Font License 1.1; see OFL.txt.
+
+This static test fixture was instantiated at wght=400 and wdth=100 with
+FontTools 4.69.1. The STAT, prep, fpgm, and cvt tables and glyph hint
+programs were removed; glyph outlines, GPOS, GSUB, GDEF, and other font
+tables are retained for the static positioning round-trip test.

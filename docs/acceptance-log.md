@@ -164,3 +164,20 @@ fuzz 回归：固定种子，5,000 个长度 0–256 字节的随机容器、5,0
 `RemoveGlyph` 边界决定：保留现有行为，含并保留 `GDEF`、`GPOS`、`GSUB` 或 `kern` 任一表时拒绝删除；`FontEditorTests` 已分别验证这些布局数据保留时删除会被拒绝。README 与 `layout-tables.md` 明确该限制，不实现隐式 GID 引用重映射。
 
 真实字体表决策（仅记录本机文件名和表存在性，不分发字体）：`Deng.ttf` 含 `vhea`/`vmtx`；`Noto Sans SC (TrueType).otf` 含 `vhea`/`vmtx`/`VORG`；`BSSYM7.TTF` 使用 Windows symbol cmap；`seguiemj.ttf` 含 `COLR`/`CPAL`；`NotoSansSC-VF.ttf` 含 `BASE`/`fvar`/`HVAR`；`arial.ttf` 含 `kern`。决策为垂直表、symbol 编辑、颜色表和 `BASE` 显式拒绝；`kern` 仅保留已验证的 TTF format 0，需调用方选择 `Preserve` 或 `Drop`。85 个带 `kern` 的历史产物在 fontTools 验收中逐字节一致；坏 pair 则拒绝，见上方 2026-12-09 首因表。
+
+## 2026-12-09 GPOS mark attachment
+
+增加静态 GPOS lookup 4/5/6（MarkToBase、MarkToLigature、MarkToMark）及 extension 包装的结构校验，支持 subtable format 1、anchor format 1/2/3 和 Device format 1–3；校验 coverage 与数组数量、mark class、偏移和验证工作量。variation anchor、cursive lookup、上下文调用 mark lookup 及 `GDEF.AttachList` 仍不支持。
+
+Format 2 的点索引以 TrueType 展开后的实际轮廓点数校验；CFF 输入遇到点索引锚点时拒绝。任何被非空 mark anchor 引用的字形都禁止改轮廓或度量；含点索引锚点的字体也禁止生成 CFF，避免锚点指向失效点序。
+
+真实字体夹具为 Google Fonts Noto Sans Devanagari，OFL 1.1；从上游 revision `163f04bddc5a96fc523e4080466cac5c588f6594` 实例化 `wght=400`、`wdth=100`，移除 STAT、hinting 程序表和字形 hint 程序。文本 `अ़` 在 HarfBuzz/uharfbuzz 0.57.0、script `Deva`、language `hi` 下，对比源字体与重建 TTF：
+
+| `blwm` | 源与重建均得到 `(gid, x_advance, x_offset, y_offset)` |
+| --- | --- |
+| 开启 | `(5, 764, 0, 0)`, `(104, 0, -199, 94)` |
+| 关闭 | `(5, 764, 0, 0)`, `(104, 0, 0, 0)` |
+
+两份字体在两种开关状态下的 glyph ID 和全部位置值完全一致；关闭 `blwm` 后 mark offset 归零，确认样本实际触发了 mark 定位。合成回归另覆盖 lookup 4/5/6、extension、三种 anchor、Device 与无效 point index。
+
+改动后 `dotnet test .\SangFonts.slnx -f net10.0` 与 `dotnet test .\SangFonts.slnx -f net11.0` 各 **357/357** 通过；`python .\tests\coverage.py` 固定语料 **3/3**。本机 `C:\Windows\Fonts` 诊断为 **236/356（66.3%）**，相比先前 226/355 的候选集增加 1 个文件，不视为同一样本上的精确增量；不作为 CI 基线。系统字体中仍可见不支持的 GPOS context 调用类型与 extension 首因。fontTools 输出 3 条 `created timestamp seems very low` 警告，但未导致字体验收失败。

@@ -9,6 +9,11 @@ public sealed partial class FontEditor
 
     private SfntFont BuildCffFont(GlyphWorkBudget? budget = null)
     {
+        if (_hasGposPointAnchors)
+        {
+            throw new NotSupportedException("CFF output cannot preserve GPOS point-index anchors.");
+        }
+
         if (_hasLinearThresholds)
         {
             throw new NotSupportedException("A TrueType LTSH table cannot be preserved in CFF output.");

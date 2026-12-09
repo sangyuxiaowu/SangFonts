@@ -29,6 +29,8 @@
     <None Include="Fixtures\latin\base-ttf.woff2" Link="Fixtures\latin\base-ttf.woff2" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fixtures\latin\base-ttf.woff" Link="Fixtures\latin\base-ttf.woff" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fixtures\latin\fixture-cff.otf" Link="Fixtures\latin\fixture-cff.otf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\gpos\NotoSansDevanagari-Regular.ttf" Link="Fixtures\gpos\NotoSansDevanagari-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\gpos\OFL.txt" Link="Fixtures\gpos\OFL.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

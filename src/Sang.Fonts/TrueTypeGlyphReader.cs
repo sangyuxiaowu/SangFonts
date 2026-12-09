@@ -67,12 +67,16 @@ public sealed partial class TrueTypeGlyphReader
     /// <exception cref="NotSupportedException">The glyph uses unsupported flags or exceeds the per-glyph work limits.</exception>
     public GlyphOutline ReadGlyph(int glyphId) => ReadGlyph(glyphId, null);
 
-    internal GlyphOutline ReadGlyph(int glyphId, GlyphWorkBudget? aggregateBudget)
+    internal GlyphOutline ReadGlyph(int glyphId, GlyphWorkBudget? aggregateBudget) =>
+        ReadGlyphWithPointCount(glyphId, aggregateBudget).Outline;
+
+    internal (GlyphOutline Outline, int PointCount) ReadGlyphWithPointCount(
+        int glyphId, GlyphWorkBudget? aggregateBudget)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(glyphId);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(glyphId, GlyphCount);
         var contours = ReadGlyphNodes(glyphId, [], new GlyphReadBudget(aggregateBudget));
-        return new GlyphOutline(contours.Select(ToContour));
+        return (new GlyphOutline(contours.Select(ToContour)), contours.Sum(contour => contour.Length));
     }
 
     private List<GlyphNode[]> ReadGlyphNodes(int glyphId, HashSet<int> active, GlyphReadBudget budget)

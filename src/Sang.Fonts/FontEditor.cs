@@ -24,6 +24,8 @@ public sealed partial class FontEditor
     private (uint Range1, uint Range2)? _codePageRanges;
     private ushort? _fontSelectionFlags;
     private HashSet<int>? _caretProtectedGlyphs;
+    private HashSet<int>? _gposAnchorGlyphs;
+    private bool _hasGposPointAnchors;
     private HashSet<string>? _reservedGeneratedGlyphNames;
     private List<FontNameRecord> _nameRecords;
     private List<OpaqueNameRecord> _opaqueNameRecords;
@@ -220,15 +222,23 @@ public sealed partial class FontEditor
     /// <summary>Replaces a glyph's outline without changing its mappings or metrics.</summary>
     /// <param name="glyphId">The glyph ID to replace.</param>
     /// <param name="outline">The replacement outline.</param>
-    /// <exception cref="NotSupportedException">The glyph has preserved GDEF ligature carets.</exception>
+    /// <exception cref="NotSupportedException">The glyph has preserved GDEF carets or GPOS mark anchors.</exception>
     public void ReplaceGlyphOutline(int glyphId, GlyphOutline outline)
     {
         ArgumentNullException.ThrowIfNull(outline);
         ValidateGlyphId(glyphId);
         var glyph = _glyphs[glyphId];
-        if (!ReferenceEquals(glyph.Outline, outline) && _caretProtectedGlyphs?.Contains(glyphId) == true)
+        if (!ReferenceEquals(glyph.Outline, outline))
         {
-            throw new NotSupportedException("The glyph outline cannot be changed while preserving its GDEF ligature carets.");
+            if (_caretProtectedGlyphs?.Contains(glyphId) == true)
+            {
+                throw new NotSupportedException("The glyph outline cannot be changed while preserving its GDEF ligature carets.");
+            }
+
+            if (_gposAnchorGlyphs?.Contains(glyphId) == true)
+            {
+                throw new NotSupportedException("The glyph outline cannot be changed while preserving its GPOS mark anchors.");
+            }
         }
 
         _glyphs[glyphId] = glyph with { Outline = outline };
@@ -238,7 +248,7 @@ public sealed partial class FontEditor
     /// <param name="glyphId">The glyph ID to update.</param>
     /// <param name="advanceWidth">The horizontal advance.</param>
     /// <param name="leftSideBearing">The horizontal left side bearing.</param>
-    /// <exception cref="NotSupportedException">The glyph has preserved GDEF ligature carets.</exception>
+    /// <exception cref="NotSupportedException">The glyph has preserved GDEF carets or GPOS mark anchors.</exception>
     /// <remarks>
     /// 两种输出渲染位置一致：<see cref="BuildTrueType"/> 对源 TrueType（或新建）字形原样写入
     /// <c>hmtx</c> lsb（静态 TrueType 允许 lsb 不等于 xMin，差值是 pp1 = xMin - lsb）；
@@ -256,6 +266,11 @@ public sealed partial class FontEditor
         if (glyph.Metrics != metrics && _caretProtectedGlyphs?.Contains(glyphId) == true)
         {
             throw new NotSupportedException("The glyph metrics cannot be changed while preserving its GDEF ligature carets.");
+        }
+
+        if (glyph.Metrics != metrics && _gposAnchorGlyphs?.Contains(glyphId) == true)
+        {
+            throw new NotSupportedException("The glyph metrics cannot be changed while preserving its GPOS mark anchors.");
         }
 
         _glyphs[glyphId] = glyph with { Metrics = metrics };
@@ -414,12 +429,12 @@ public sealed partial class FontEditor
 
     /// <summary>Builds a new OpenType CFF1 font from the edited outlines.</summary>
     /// <exception cref="InvalidOperationException">A glyph exceeds the CFF1 Type 2 limits.</exception>
-    /// <exception cref="NotSupportedException">An outline or source table cannot be represented in CFF1.</exception>
+    /// <exception cref="NotSupportedException">An outline or source table, including GPOS point-index anchors, cannot be represented in CFF1.</exception>
     public SfntFont BuildOpenTypeCff() => BuildCffFont();
 
     /// <summary>Builds a CFF1 font with a limit on aggregate outline generation work.</summary>
     /// <param name="maxGlyphWork">Maximum glyph, contour, segment and converted quadratic work units.</param>
-    /// <exception cref="NotSupportedException">The work limit is exceeded or the output is unsupported.</exception>
+    /// <exception cref="NotSupportedException">The work limit is exceeded or the output, including GPOS point-index anchors, is unsupported.</exception>
     /// <remarks>
     /// Each glyph (including .notdef), contour, input segment and converted quadratic costs one unit.
     /// CFF-source glyphs do not require conversion; other glyphs are converted for positioning.
