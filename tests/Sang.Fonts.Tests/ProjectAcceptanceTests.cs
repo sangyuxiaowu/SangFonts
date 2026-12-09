@@ -228,19 +228,31 @@ public sealed class ProjectAcceptanceTests
         }
     }
 
-    [Fact]
-    public void RejectsReservedCompositeFlagsWhenPreservingStructure()
+    [Theory]
+    [InlineData(0x0010, false)]
+    [InlineData(0x1000, true)]
+    public void HandlesCompositeOverlapAndUnknownFlags(ushort flags, bool shouldReject)
     {
         var source = AddCompositeGlyph(LoadFont("base.ttf"), 2, 3);
         var format = BinaryPrimitives.ReadInt16BigEndian(source.GetTable("head").Span[50..]);
         var loca = source.GetTable("loca").Span;
         var glyf = source.GetTable("glyf").ToArray();
         var start = ReadGlyphOffset(loca, 2, format);
-        BinaryPrimitives.WriteUInt16BigEndian(glyf.AsSpan(start + 10), 0x8003);
+        BinaryPrimitives.WriteUInt16BigEndian(glyf.AsSpan(start + 10), (ushort)(0x0003 | flags));
         var editor = FontEditor.From(source.WithTable("glyf", glyf));
 
-        Assert.Contains("reserved component flags",
-            Assert.Throws<NotSupportedException>(editor.BuildTrueType).Message);
+        if (shouldReject)
+        {
+            Assert.Contains("reserved component flags",
+                Assert.Throws<NotSupportedException>(editor.BuildTrueType).Message);
+        }
+        else
+        {
+            var output = SfntFont.Read(editor.BuildTrueType().ToArray());
+            Assert.Equal((ushort)(0x0003 | flags),
+                BinaryPrimitives.ReadUInt16BigEndian(GlyphData(output, 2)[10..]));
+        }
+
         Assert.NotNull(editor.BuildOpenTypeCff());
     }
 

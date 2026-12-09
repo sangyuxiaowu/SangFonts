@@ -37,7 +37,7 @@ public sealed partial class FontEditor
                 do
                 {
                     flags = BinaryPrimitives.ReadUInt16BigEndian(span[position..]);
-                    canPreserve &= (flags & ~0x1FEF) == 0;
+                    canPreserve &= (flags & ~0x0FFF) == 0;
                     var componentId = BinaryPrimitives.ReadUInt16BigEndian(span[(position + 2)..]);
                     components.Add(new CompositeComponent(position, componentId));
                     position += 4 + ((flags & 1) != 0 ? 4 : 2);
