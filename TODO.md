@@ -25,7 +25,7 @@
 | P1 | 对照 Python `lib/` 的 35 个 .py，按工作室需求标记已覆盖/待补/不迁，不要求逐文件一对一迁移 | 对照表落 docs；每个缺口有使用场景、归属和取舍 |
 | P1 | `GPOS` 标记附着 lookup 4/5/6（MarkToBase/Ligature/Mark），锚点 format 1/2/3 | 固定真实字体与文本，用 HarfBuzz 对拍 glyph ID、advance、offset；覆盖率复测，并记录编辑相关字形时的限制 |
 | P1 | `GDEF.AttachList` 点索引附着 | 固定真实字体验证点索引有效性；轮廓改动可能使索引失效，明确拒绝/重建规则并做 HarfBuzz 或独立解析验证 |
-| P1 | 对 `vhea`/`vmtx`/`VORG`、symbol cmap、`COLR`、`BASE`、`kern` 逐项决定保留、丢弃或拒绝 | 每项记录真实字体证据、兼容性与语义影响；文档说明明确 |
+| P1 | [x] 对 `vhea`/`vmtx`/`VORG`、symbol cmap、`COLR`、`BASE`、`kern` 逐项决定保留、丢弃或拒绝 | 决策、真实字体证据与兼容性影响见 `docs/layout-tables.md` 和验收日志 |
 | P1 | [x] 决定 `RemoveGlyph` 与布局表的支持边界：保留拒绝并明确文档 | `GDEF`/`GPOS`/`GSUB`/`kern` 均拒绝删除；现有回归覆盖输出与拒绝行为 |
 | P2 | Studio 集成边界：OpenCV 切分、potrace 描摹、`skia-pathops` 布尔、OCR 留 Python 还是 .NET 重做（不阻塞字体库覆盖率） | 每项结论与理由写进集成/架构文档 |
 | P2 | 提示丢弃的断行影响量化（8px ±1px 只有抽样） | 可复现命令 + 对照表 |

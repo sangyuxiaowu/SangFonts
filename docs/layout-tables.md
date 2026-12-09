@@ -35,6 +35,18 @@
 - 暂不采用统一 `DropLegacy`：`MERG`、`PCLT`、`JSTF`、`TSIV`、`VORG`、`vhea`、`vmtx` 语义不同；其中丢弃 `vhea`/`vmtx`/`VORG` 会破坏垂直排版度量，丢 `JSTF` 会失去 justification 数据，`TSIV` 语义未在当前项目中得到独立验证。后续若有需求，应拆成可理解的明确选项并说明每张表的损失，而不是一次性静默放行。
 - 本机扫描中 `MERG`、`vhea`、`GPOS` 类型/extension、symbol cmap、损坏 `kern` 等均是首个拒绝原因；数量是首因分组，字体可能还含其他阻挡项，不可相加为各表的总影响或推断启用某策略后的成功率。完整首因与通过率见 `acceptance-log.md`。
 
+## 特定表的编辑决策
+
+| 表 / 能力 | 决策 | 兼容性与语义影响 |
+| --- | --- | --- |
+| `vhea` / `vmtx` / `VORG` | 拒绝，不自动丢弃 | 库的度量 API 只提供水平度量；删除垂直 advance、bearing 或 CFF vertical origin 会改变纵排。真实 `Deng.ttf` 含 `vhea`/`vmtx`，`Noto Sans SC (TrueType).otf` 同时含三表。 |
+| Windows symbol `cmap` | 只读解析；编辑拒绝 | 符号码不等价于 Unicode，不能安全合并进当前 Unicode 编辑映射。`BSSYM7.TTF` 是真实样本；读取 API 可报告 symbol mappings，但 `FontEditor` 不接受它。 |
+| `COLR` / `CPAL` | 拒绝，不丢弃 | 当前轮廓模型没有颜色层或 paint graph；仅保存 outline 会令彩色字形退化或消失。`seguiemj.ttf` 同时含 `COLR` 与 `CPAL`。 |
+| `BASE` | 拒绝，不丢弃 | baseline table 参与脚本/字体的对齐定位，当前没有重建或编辑模型；丢弃可能改变混排基线。`NotoSansSC-VF.ttf` 含 `BASE`，同时是可变字体，本库另行拒绝其变体表。 |
+| `kern` | 仅 `Preserve` / `Drop` 显式允许 TTF OpenType version 0 / format 0；其他格式、坏 pair 与 CFF 均拒绝 | 字节原样透传，可追加但不能删除字形；默认 `Reject` 的行为不改。2026-12-08 的独立验收对 85 个带 `kern` 的产物确认逐字节保留。 |
+
+以上拒绝项不属于 `Drop` 的现有丢弃清单；要放行必须新增明确的调用方选择、在 `DroppedTables` 中报告，并验证相应的水平/垂直排版损失，不能扩大现有 `Drop` 的含义。
+
 ## `GDEF`
 
 支持 1.0 / 1.2：

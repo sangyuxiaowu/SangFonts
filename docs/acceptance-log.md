@@ -162,3 +162,5 @@ fuzz 回归：固定种子，5,000 个长度 0–256 字节的随机容器、5,0
 该扫描为本机 Windows 字体的临时诊断，不进入仓库语料或 CI；计数不表示丢弃某一表后可通过的字体数。基于这些结果暂不增加 `DropLayout` / `DropLegacy` API，理由与潜在语义损失见 `layout-tables.md`。
 
 `RemoveGlyph` 边界决定：保留现有行为，含并保留 `GDEF`、`GPOS`、`GSUB` 或 `kern` 任一表时拒绝删除；`FontEditorTests` 已分别验证这些布局数据保留时删除会被拒绝。README 与 `layout-tables.md` 明确该限制，不实现隐式 GID 引用重映射。
+
+真实字体表决策（仅记录本机文件名和表存在性，不分发字体）：`Deng.ttf` 含 `vhea`/`vmtx`；`Noto Sans SC (TrueType).otf` 含 `vhea`/`vmtx`/`VORG`；`BSSYM7.TTF` 使用 Windows symbol cmap；`seguiemj.ttf` 含 `COLR`/`CPAL`；`NotoSansSC-VF.ttf` 含 `BASE`/`fvar`/`HVAR`；`arial.ttf` 含 `kern`。决策为垂直表、symbol 编辑、颜色表和 `BASE` 显式拒绝；`kern` 仅保留已验证的 TTF format 0，需调用方选择 `Preserve` 或 `Drop`。85 个带 `kern` 的历史产物在 fontTools 验收中逐字节一致；坏 pair 则拒绝，见上方 2026-12-09 首因表。
