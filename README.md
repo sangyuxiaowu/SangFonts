@@ -22,7 +22,7 @@ dotnet add package Sang.Fonts
 dotnet add reference src\Sang.Fonts\Sang.Fonts.csproj
 ```
 
-目标框架为 `net10.0` 和 `net11.0`；版本 0.1.1，API 仍可能调整。
+目标框架为 `net10.0` 和 `net11.0`；版本 0.2.0，API 仍可能调整。
 
 ## 按需求查入口
 

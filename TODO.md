@@ -2,7 +2,7 @@
 
 **目标**：用 .NET 取代 Python 版工作室的字体栈（net10.0、net11.0）。本库负责字体文件层：读写 TTF/OTF/WOFF2、解析 `glyf` 与 CFF1 轮廓、编辑字形后重建字体。
 
-**当前状态（2026-12-09 复测）**：双框架各 **360 项测试通过**；固定字体语料 `Drop` 流水线 **3/3**；本机 `C:\Windows\Fonts` 诊断 **236/356（66.3%）**，不作为 CI 基线。NuGet `Sang.Fonts` 0.1.1 已在 net10.0/net11.0 验证；测试夹具现含一份 SIL OFL 授权的真实 GPOS 字体，来源和处理见 `tests/Sang.Fonts.Tests/Fixtures/gpos/NOTICE.txt`。
+**当前状态（2026-12-09 复测）**：双框架各 **360 项测试通过**；固定字体语料 `Drop` 流水线 **3/3**；本机 `C:\Windows\Fonts` 诊断 **236/356（66.3%）**，不作为 CI 基线。NuGet `Sang.Fonts` 0.2.0 已出包，并在 net10.0 空项目从本地包安装跑通造字 → TrueType → WOFF2 解码往返。测试夹具现含一份 SIL OFL 授权的真实 GPOS 字体，来源和处理见 `tests/Sang.Fonts.Tests/Fixtures/gpos/NOTICE.txt`。
 
 **覆盖率口径**：`docs/acceptance-log.md` 中的 182/352、226/351 是历史阶段数据，验收动作和分母不同，不可相加或直接作为当前严格口径的预期。仓库固定语料流水线基线为 3/3，仅用于可复现回归，不可与系统字体数据混算或外推。2026-12-09 本机系统字体诊断为 236/356；相较先前 226/355，候选集合新增 1 个文件，因此不把净增量解读为同一固定样本上的单独功能提升。失败首因分类及限制见 `docs/acceptance-log.md`；系统字体扫描不是 CI 输入。
 
