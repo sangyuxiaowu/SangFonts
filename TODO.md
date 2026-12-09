@@ -41,7 +41,7 @@
 - [ ] `FontEditor.Gpos.cs` 支持 lookup 1/2/7/8，以及 type 9 extension 包装这些类型；尚不支持底层 lookup 4/5/6。主流字体普遍使用标记附着类型，实测有 21 个字体在此类能力处受阻（需用统一语料流水线复核首个失败原因）。
 - [ ] `FontEditor.Source.cs:359` 按声明 `kern` 长度校验：声明与实际 pair 数据不符即拒（实测 8 个微软字体，Corbel 声明 15,196 而 13,453 对需 80,732 字节）；另 5 个因 pair 无序/重复被拒。
 - [x] `RemoveGlyph`（`FontEditor.cs:277`）只要保留 `GDEF`/`GPOS`/`GSUB`/`kern` 就拒；README 已说明限制，现有回归覆盖四类表。布局表 GID 引用重映射不在本库支持范围内。
-- [ ] 默认 `FontEditor.From()`（`Reject` 档）读不回自己写出的带 `kern` 产物（`Preserve`/`Drop` 可以），自检闭环缺一环。
+- [x] 明确带 `kern` 产物的默认 `Reject` 导入边界；用显式 `Preserve`/`Drop` 验证自身产物往返 | 默认入口拒绝回归，显式策略重读并重建后 `kern` 字节不变
 - [ ] CFF 带 hint 的字体始终拒绝；CJK 转 CFF 体积失控（SIMLI 36,556 KB），CJK 交付不该走 CFF。
 - [ ] `OS/2` 的 `ulCodePageRange1|2`、`head.fontRevision`、nameID 5、`fsSelection`、子族改名全无写入入口（全库 grep 为 0 处），换字体名/换子族链路直接受影响。
 - [ ] README 的 `182` 个 `Drop` 产物数字是历史覆盖率；确认是否保留为历史说明，或改为引用最新严格口径，并在 NuGet 包 README 中避免将旧数字呈现为当前结果。

@@ -131,6 +131,10 @@ public sealed partial class FontEditorTests
             Assert.Throws<NotSupportedException>(() => editor.BuildOpenTypeCff());
             var output = SfntFont.Read(editor.BuildTrueType().ToArray());
             Assert.Equal(kern, output.GetTable("kern").ToArray());
+
+            var reopenedEditor = FontEditor.FromWithTablePolicy(output, policy);
+            var roundTripped = SfntFont.Read(reopenedEditor.BuildTrueType().ToArray());
+            Assert.Equal(kern, roundTripped.GetTable("kern").ToArray());
         }
     }
 
