@@ -2,7 +2,9 @@
 
 **目标**：用 .NET 取代 Python 版工作室的字体栈（net10.0、net11.0）。本库负责字体文件层：读写 TTF/OTF/WOFF2、解析 `glyf` 与 CFF1 轮廓、编辑字形后重建字体。Python 侧 `lib/` 里的 fontTools 路径是要被换掉的对象，不是长期依赖；工作室其余能力（切分、OCR、描摹、存储、HTTP API）归谁做见下方计划。
 
-**当前状态（2026-12-08 21:30 实测）**：`src/` 41 个 .cs / 8,864 行，`tests/` 17 个文件 / 5,827 行；双框架各 326 项测试通过；`dotnet pack` 可出 274 KB 包（自用验证，不发 NuGet）；工作室（Python）仍全走 fontTools 4.69.1，本库零引用；`Drop` 档真实字体可导入 **226/351**（数字停在 12-08 17:18，之后 8 个 `GPOS`/`GDEF` 提交未复测）。
+**当前状态（2026-12-08 复测，本机 Windows + fontTools 4.69.1）**：`src/` 53 个 .cs / 8,998 行，`tests/` 35 个文件 / 6,015 行；双框架各 326 项测试通过（各 1 秒，说明测试里没有重语料）；夹具只有 latin 基字体（`base.ttf` 37,100 B、`base.otf` 25,652 B、`base.woff2` 18,664 B、`fixture-cff.otf` 4,320 B）。严格 `Drop` 口径实测 **78/355 可导入、写出、回读并通过语义比对（21.9%）**：候选 356 个字体文件（352 TTF + 4 OTF），1 个（`mstmc.ttf`）读不开；有效候选为 355 个。78 个产物经 fontTools（`checkChecksums=2`、save→reload、按 GID 比对 cmap/hmtx/GPOS/GSUB/GDEF/kern）验收 0 差异；34 个字体字形名被改写（源 `post` 3.0，属预期）。性能：SIMLI 21,992 字形导入 451 ms、写 TTF 161 ms、转 CFF 36,556 KB；微软雅黑 TTC face 读 93 ms；WOFF2 9,006 KB → 2,727 KB 需 8,129 ms。NuGet 已验证安装与调用 0.1.0；README 当前标注 0.1.1，需确认并复测当前发布版本。
+
+**覆盖率口径**：上述 78/355 包含写出、回读和语义比对；`docs/acceptance-log.md` 中的 182/352、226/351 是历史阶段数据，验收动作和分母不同，不可相加或直接作为当前严格口径的预期。修复后用同一脚本重跑，记录逐阶段失败原因和新结果；历史记录只追加，不改写。
 
 **文档分工**：
 
@@ -17,14 +19,34 @@
 
 | 优先级 | 事项 | 验收 |
 | --- | --- | --- |
-| P1 | 逐模块对照 Python `lib/` 的 35 个 .py：已覆盖 / 待补 / 不迁 | 对照表落 docs，每个缺口有明确归属 |
-| P1 | `GPOS` 标记附着 lookup 4/5/6，锚点 format 1→2→3 | HarfBuzz 对拍 mark offset + 覆盖率复测 |
-| P1 | `GDEF.AttachList` 点索引附着 | 同上 |
-| P1 | 覆盖率复测流水线（现在靠手记，数字必过期） | 一条命令出 CSV，粘进 acceptance-log |
-| P1 | `vhea`/symbol cmap/`COLR`/`BASE`/`kern` 乱序 逐个定性 | 每张表一行结论进 README |
-| P2 | 替代边界：OpenCV 切分、potrace 描摹、`skia-pathops` 布尔、OCR 留 Python 还是 .NET 重做 | 每项结论与理由写进 docs |
+| P0 | 修复复合字形保留位掩码误判（`FontEditor.Composite.cs:40`），为 `0x0010` 与未知位添加回归测试 | 受影响字体能越过复合字形检查；同一严格流水线重测，覆盖率以实测为准，不预设 78→226 |
+| P0 | 建立可复现的覆盖率流水线：固定、可分发且有许可的字体语料，导入+写出+回读+fontTools 校验 | 一条命令输出 CSV；固定工具/语料版本与基线，低于基线失败；本机系统字体扫描仅作可选诊断，不作为 CI 输入 |
+| P0 | 在基线重跑后定义表策略：评估 `DropLayout`（`GPOS`/`GSUB`/`GDEF`/`kern`）与 `DropLegacy`（`MERG`/`PCLT`/`JSTF`/`TSIV`/`VORG`/`vhea`/`vmtx`） | 不改变既有 `Reject`/`Preserve`/`Drop` 行为；明确丢弃表及语义损失，布局表按依赖整体处理；按单表失败原因复测覆盖率 |
+| P1 | 对照 Python `lib/` 的 35 个 .py，按工作室需求标记已覆盖/待补/不迁，不要求逐文件一对一迁移 | 对照表落 docs；每个缺口有使用场景、归属和取舍 |
+| P1 | `GPOS` 标记附着 lookup 4/5/6（MarkToBase/Ligature/Mark），锚点 format 1/2/3 | 固定真实字体与文本，用 HarfBuzz 对拍 glyph ID、advance、offset；覆盖率复测，并记录编辑相关字形时的限制 |
+| P1 | `GDEF.AttachList` 点索引附着 | 固定真实字体验证点索引有效性；轮廓改动可能使索引失效，明确拒绝/重建规则并做 HarfBuzz 或独立解析验证 |
+| P1 | 对 `vhea`/`vmtx`/`VORG`、symbol cmap、`COLR`、`BASE`、`kern` 逐项决定保留、丢弃或拒绝 | 每项记录真实字体证据、兼容性与语义影响；文档说明明确 |
+| P1 | 决定 `RemoveGlyph` 与布局表的支持边界：保持拒绝并明确文档，或实现必要的 GID 引用重映射 | 若实现，验证 GDEF/GPOS/GSUB/kern 引用、输出回读及独立排版结果；仅“某字体能删字”不作为验收 |
+| P2 | Studio 集成边界：OpenCV 切分、potrace 描摹、`skia-pathops` 布尔、OCR 留 Python 还是 .NET 重做（不阻塞字体库覆盖率） | 每项结论与理由写进集成/架构文档 |
 | P2 | 提示丢弃的断行影响量化（8px ±1px 只有抽样） | 可复现命令 + 对照表 |
+| P2 | `Woff2Encoder` 固定 Q11/window24；CJK 单字体实测 8,129 ms | 先分段测量变换、组装、Brotli 压缩耗时；评估质量/体积取舍后再考虑参数化。WOFF2 使用共享 Brotli 流，不按表独立压缩；只在基准证明可行时并行化独立的预处理阶段 |
 | P2 | `FontEditorTests.cs` 2,925 行拆分（低优先） | 下次动它时顺手拆 |
+
+## 实测缺口（2026-12-08 复测）
+
+候选语料 `C:\Windows\Fonts` 全量 356 个字体文件；逐字体 `FromWithTablePolicy(Drop)` → `BuildTrueType()` → `ToArray()` → 回读。
+
+- [ ] `FontEditor.Composite.cs:40`：`canPreserve &= (flags & ~0x1FEF) == 0` 把复合字形组件标志 `0x0010` 当保留位，整字拒绝。148 个被拒字体全挂这里；其中 50 个走 CFF 路径（`rejectReservedFlags: false`）能出字体，说明字形数据本身可读。反向验证：同一 AGENCYB 走 CFF 得 48 KB 字体。
+- [ ] 允许表白名单（`FontEditor.Source.cs:115-140`）过窄：`Drop` 档只额外放行 `VDMX/hdmx/EBDT/EBLC/meta/cvt /fpgm/prep`，`MERG`(26) / `vhea`(22) / `vmtx`(28) / `VORG` / `PCLT` / `JSTF` / `TSIV` / `COLR` / `BASE` 一律拒绝。
+- [ ] `FontEditor.Gpos.cs` 支持 lookup 1/2/7/8，以及 type 9 extension 包装这些类型；尚不支持底层 lookup 4/5/6。主流字体普遍使用标记附着类型，实测有 21 个字体在此类能力处受阻（需用统一语料流水线复核首个失败原因）。
+- [ ] `FontEditor.Source.cs:359` 按声明 `kern` 长度校验：声明与实际 pair 数据不符即拒（实测 8 个微软字体，Corbel 声明 15,196 而 13,453 对需 80,732 字节）；另 5 个因 pair 无序/重复被拒。
+- [ ] `RemoveGlyph`（`FontEditor.cs:277`）只要存在 `GDEF`/`GPOS`/`GSUB`/`kern` 就拒（Candara/Verdana 实测报 `Removing glyphs cannot preserve the source GDEF table.`），"按 Unicode 删字"在真实字体上不可用。
+- [ ] 默认 `FontEditor.From()`（`Reject` 档）读不回自己写出的带 `kern` 产物（`Preserve`/`Drop` 可以），自检闭环缺一环。
+- [ ] CFF 带 hint 的字体始终拒绝；CJK 转 CFF 体积失控（SIMLI 36,556 KB），CJK 交付不该走 CFF。
+- [ ] `OS/2` 的 `ulCodePageRange1|2`、`head.fontRevision`、nameID 5、`fsSelection`、子族改名全无写入入口（全库 grep 为 0 处），换字体名/换子族链路直接受影响。
+- [ ] README 的 `182` 个 `Drop` 产物数字是历史覆盖率；确认是否保留为历史说明，或改为引用最新严格口径，并在 NuGet 包 README 中避免将旧数字呈现为当前结果。
+- [ ] 复测 README 标注的当前 NuGet 版本（0.1.1），并同步更新本文件的已验证版本与示例结果。
+- [ ] 与 `HandwritingSegmentation` 统一几何模型：本库已提供共享面积、包围盒、展平、求值、闭合、反转、变换及整轮廓三次转二次，Studio 仍需迁移并验证字体写入闭环；孔洞角色由拓扑分析决定，不在单条轮廓上猜测。
 
 ## 已完成
 
@@ -60,7 +82,7 @@
 ### 3. 对照基线
 
 - [x] fontTools 逐字对照 238 个字形（名称/码位/advance/bbox/轮廓点，容差 1e-3；只做语义比对，不做 byte-diff）。
-- [x] 120 个系统 TTF 回归：Strict 115/120，233,755 字形语义无差异。
+- [x] 120 个系统 TTF 回归：Strict 115/120，233,755 字形语义无差异（**仅读侧语义比对**；写侧全量覆盖率见上节，78/355，两者不可混用）。
 
 ### 4. 编辑与生成
 
@@ -123,4 +145,4 @@
 
 ## 明确不做
 
-CFF2/可变字体（无需求驱动）、布局表重建、通用子集化（按 Unicode 删字形由 `FontEditor.RemoveGlyph` 覆盖，`studio.py` 当前的 subset 用法即此，不需要引入子集引擎）、TTC 写出、渲染与排版。要重开任何一项，验收输入必须是「可分发代表性字体 + 明确操作语义 + 独立排版器验证」。
+CFF2/可变字体（无需求驱动）、布局表重建、通用子集化（`RemoveGlyph` 在带布局表的真实字体上必拒，实测见上，当前不构成可用路径）、TTC 写出、渲染与排版。要重开任何一项，验收输入必须是「可分发代表性字体 + 明确操作语义 + 独立排版器验证」。
