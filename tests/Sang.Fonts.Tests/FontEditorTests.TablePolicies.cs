@@ -147,12 +147,16 @@ public sealed partial class FontEditorTests
         unsupportedFormat[8] = 2;
         var invalidGlyph = kern.ToArray();
         invalidGlyph[19] = 1;
+        var declaredLengthTooShort = kern.ToArray();
+        declaredLengthTooShort[7] = 19;
         var truncated = kern[..^1];
         var duplicate = Convert.FromHexString("000000010000001A00010002000C0001000000000000FFCE00000000FFCE");
         Assert.Throws<NotSupportedException>(() =>
             FontEditor.FromWithTablePolicy(source.WithTable("kern", unsupportedFormat), FontEditorTablePolicy.Drop));
         Assert.Throws<InvalidDataException>(() =>
             FontEditor.FromWithTablePolicy(source.WithTable("kern", invalidGlyph), FontEditorTablePolicy.Drop));
+        Assert.Throws<InvalidDataException>(() =>
+            FontEditor.FromWithTablePolicy(source.WithTable("kern", declaredLengthTooShort), FontEditorTablePolicy.Drop));
         Assert.Throws<InvalidDataException>(() =>
             FontEditor.FromWithTablePolicy(source.WithTable("kern", truncated), FontEditorTablePolicy.Drop));
         Assert.Throws<InvalidDataException>(() =>

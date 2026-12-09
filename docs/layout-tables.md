@@ -43,7 +43,7 @@
 | Windows symbol `cmap` | 只读解析；编辑拒绝 | 符号码不等价于 Unicode，不能安全合并进当前 Unicode 编辑映射。`BSSYM7.TTF` 是真实样本；读取 API 可报告 symbol mappings，但 `FontEditor` 不接受它。 |
 | `COLR` / `CPAL` | 拒绝，不丢弃 | 当前轮廓模型没有颜色层或 paint graph；仅保存 outline 会令彩色字形退化或消失。`seguiemj.ttf` 同时含 `COLR` 与 `CPAL`。 |
 | `BASE` | 拒绝，不丢弃 | baseline table 参与脚本/字体的对齐定位，当前没有重建或编辑模型；丢弃可能改变混排基线。`NotoSansSC-VF.ttf` 含 `BASE`，同时是可变字体，本库另行拒绝其变体表。 |
-| `kern` | 仅 `Preserve` / `Drop` 显式允许 TTF OpenType version 0 / format 0；其他格式、坏 pair 与 CFF 均拒绝 | 字节原样透传，可追加但不能删除字形；默认 `Reject` 的行为不改。2026-12-08 的独立验收对 85 个带 `kern` 的产物确认逐字节保留。 |
+| `kern` | 仅 `Preserve` / `Drop` 显式允许 TTF OpenType version 0 / format 0；子表长度必须覆盖 pair 数声明，非法 GID、无序/重复 pair、格式不支持及 CFF 均拒绝 | 不修复声明长度与 pair 数不一致的表；本机诊断发现 8 个此类字体，另有 5 个 pair 无序或重复，保持显式拒绝。有效表字节原样透传，可追加但不能删除字形；默认 `Reject` 的行为不改。2026-12-08 的独立验收对 85 个带 `kern` 的产物确认逐字节保留。 |
 
 以上拒绝项不属于 `Drop` 的现有丢弃清单；要放行必须新增明确的调用方选择、在 `DroppedTables` 中报告，并验证相应的水平/垂直排版损失，不能扩大现有 `Drop` 的含义。
 
