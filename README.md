@@ -39,7 +39,8 @@ dotnet add reference src\Sang.Fonts\Sang.Fonts.csproj
 | 按误差上界把轮廓中的三次曲线转二次曲线 | `CubicCurveConverter.ConvertContour` |
 | 打开 TTC 字体集 | `SfntFont.ReadCollection` |
 | 新增 / 替换 / 删除字形 | `FontEditor.AddGlyph` / `ReplaceGlyphOutline` / `RemoveGlyph` |
-| 改字符映射、字宽、家族名 | `FontEditor.MapCharacter` / `SetGlyphMetrics` / `RenameFamily` |
+| 改字符映射、字宽、家族名、子族名 | `FontEditor.MapCharacter` / `SetGlyphMetrics` / `RenameFamily` / `RenameSubfamily` |
+| 写字体版本、OS/2 编码页范围与选择标志 | `FontEditor.SetFontRevision` / `SetVersionString` / `SetCodePageRanges` / `SetFontSelectionFlags` |
 | 从零造一个字体 | `FontEditor.Create` + `BuildTrueType()` / `BuildOpenTypeCff()` |
 | 把 CFF 轮廓的 OTF 转成 TTF（三次转二次） | `FontEditor.From(otf).BuildTrueType()` |
 | 读 WOFF / WOFF2 | `Woff1Codec.Decode` / `Woff2Codec.Decode` |

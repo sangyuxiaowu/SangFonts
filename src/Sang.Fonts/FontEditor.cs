@@ -21,6 +21,8 @@ public sealed partial class FontEditor
     private readonly ReadOnlyCollection<string> _droppedTables;
     private bool _hasLinearThresholds;
     private bool _hintingRemoved;
+    private (uint Range1, uint Range2)? _codePageRanges;
+    private ushort? _fontSelectionFlags;
     private HashSet<int>? _caretProtectedGlyphs;
     private HashSet<string>? _reservedGeneratedGlyphNames;
     private List<FontNameRecord> _nameRecords;
@@ -332,7 +334,7 @@ public sealed partial class FontEditor
         ValidateFamilyName(familyName);
         if (_opaqueNameRecords.Any(record =>
             (record.PlatformId == 0 || record.PlatformId == 3 && record.EncodingId is 0 or 1 or 10) &&
-            record.NameId is 1 or 2 or 3 or 4 or 6 or 16 or 17))
+            record.NameId is 1 or 2 or 3 or 4 or 6 or 16 or 17 or 18))
         {
             throw new NotSupportedException("An undecodable Unicode name cannot be safely renamed.");
         }
@@ -349,6 +351,7 @@ public sealed partial class FontEditor
             3 => uniqueId is null ? record : record with { Value = uniqueId },
             4 => record with { Value = fullName },
             6 => record with { Value = postScriptName },
+            18 => record with { Value = fullName },
             16 => record with { Value = familyName },
             17 => record with { Value = subfamily },
             _ => record

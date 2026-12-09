@@ -126,6 +126,27 @@ public sealed partial class FontEditor
             throw new InvalidDataException("The source 'OS/2' table is truncated.");
         }
 
+        if (_codePageRanges is { } codePageRanges)
+        {
+            if (data.Length < 86)
+            {
+                Array.Resize(ref data, 86);
+            }
+
+            if (BinaryPrimitives.ReadUInt16BigEndian(data) == 0)
+            {
+                WriteU16(data, 0, 1);
+            }
+
+            WriteU32(data, 78, codePageRanges.Range1);
+            WriteU32(data, 82, codePageRanges.Range2);
+        }
+
+        if (_fontSelectionFlags is { } fontSelectionFlags)
+        {
+            WriteU16(data, 62, fontSelectionFlags);
+        }
+
         var nonzeroAdvances = glyphMetrics.Select(metric => (long)metric.AdvanceWidth)
             .Where(advance => advance != 0).ToArray();
         var average = nonzeroAdvances.Length == 0

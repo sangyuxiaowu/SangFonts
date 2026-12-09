@@ -219,6 +219,7 @@ public sealed partial class FontEditorTests
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
+    [InlineData(18)]
     public void RefusesRenameWhenARequiredUnicodeNameCannotBeDecoded(ushort nameId)
     {
         var source = SfntFont.Read(File.ReadAllBytes(FixturePath("latin/base.otf")));

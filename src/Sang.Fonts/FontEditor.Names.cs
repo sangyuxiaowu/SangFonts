@@ -140,7 +140,7 @@ public sealed partial class FontEditor
             // 只处理 Mac Roman（平台 1、编码 0）：其他 Macintosh 编码（日文、繁中、韩文等）
             // 是本地化专用记录，按原字节保留，不能套用 Mac Roman 重写或删除。
             if (record.PlatformId != 1 || record.EncodingId != 0 ||
-                record.NameId is not (1 or 3 or 4 or 6 or 16 or 17))
+                record.NameId is not (1 or 2 or 3 or 4 or 6 or 16 or 17 or 18))
             {
                 renamed.Add(record);
                 continue;
@@ -165,8 +165,8 @@ public sealed partial class FontEditor
                 value = record.NameId switch
                 {
                     1 or 16 => familyName,
-                    17 => subfamily,
-                    4 => fullName,
+                    2 or 17 => subfamily,
+                    4 or 18 => fullName,
                     6 => postScriptName,
                     _ => null
                 };
