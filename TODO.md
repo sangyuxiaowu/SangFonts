@@ -19,7 +19,7 @@
 
 | 优先级 | 事项 | 验收 |
 | --- | --- | --- |
-| P0 | 修复复合字形保留位掩码误判（`FontEditor.Composite.cs:40`），为 `0x0010` 与未知位添加回归测试 | 受影响字体能越过复合字形检查；同一严格流水线重测，覆盖率以实测为准，不预设 78→226 |
+| P0 | [x] 修复复合字形保留位掩码误判（`FontEditor.Composite.cs:40`），为 `0x0010` 与未知位添加回归测试 | 受影响字体能越过复合字形检查；固定语料严格流水线实测 3/3，不预设 78→226 |
 | P0 | [x] 建立可复现的覆盖率流水线：固定、可分发且有许可的字体语料，导入+写出+回读+fontTools 校验 | `python tests/coverage.py` 输出 CSV；固定工具/语料版本与基线，低于基线失败；系统字体诊断不作为 CI 输入 |
 | P0 | 在基线重跑后定义表策略：评估 `DropLayout`（`GPOS`/`GSUB`/`GDEF`/`kern`）与 `DropLegacy`（`MERG`/`PCLT`/`JSTF`/`TSIV`/`VORG`/`vhea`/`vmtx`） | 不改变既有 `Reject`/`Preserve`/`Drop` 行为；明确丢弃表及语义损失，布局表按依赖整体处理；按单表失败原因复测覆盖率 |
 | P1 | 对照 Python `lib/` 的 35 个 .py，按工作室需求标记已覆盖/待补/不迁，不要求逐文件一对一迁移 | 对照表落 docs；每个缺口有使用场景、归属和取舍 |
@@ -36,7 +36,7 @@
 
 候选语料 `C:\Windows\Fonts` 全量 356 个字体文件；逐字体 `FromWithTablePolicy(Drop)` → `BuildTrueType()` → `ToArray()` → 回读。
 
-- [ ] `FontEditor.Composite.cs:40`：`canPreserve &= (flags & ~0x1FEF) == 0` 把复合字形组件标志 `0x0010` 当保留位，整字拒绝。148 个被拒字体全挂这里；其中 50 个走 CFF 路径（`rejectReservedFlags: false`）能出字体，说明字形数据本身可读。反向验证：同一 AGENCYB 走 CFF 得 48 KB 字体。
+- [x] `FontEditor.Composite.cs:40`：原掩码排除 `0x0010`，导致带该位的复合字形整字拒绝；现在保留低 13 位并拒绝 `0x2000` 等未知位。`0x0010` 和未知位均有回归测试；固定语料 Drop 往返 3/3。3 个固定字体不是受影响真实字体的覆盖率证明，系统字体历史数据不与此基线混算。
 - [ ] 允许表白名单（`FontEditor.Source.cs:115-140`）过窄：`Drop` 档只额外放行 `VDMX/hdmx/EBDT/EBLC/meta/cvt /fpgm/prep`，`MERG`(26) / `vhea`(22) / `vmtx`(28) / `VORG` / `PCLT` / `JSTF` / `TSIV` / `COLR` / `BASE` 一律拒绝。
 - [ ] `FontEditor.Gpos.cs` 支持 lookup 1/2/7/8，以及 type 9 extension 包装这些类型；尚不支持底层 lookup 4/5/6。主流字体普遍使用标记附着类型，实测有 21 个字体在此类能力处受阻（需用统一语料流水线复核首个失败原因）。
 - [ ] `FontEditor.Source.cs:359` 按声明 `kern` 长度校验：声明与实际 pair 数据不符即拒（实测 8 个微软字体，Corbel 声明 15,196 而 13,453 对需 80,732 字节）；另 5 个因 pair 无序/重复被拒。

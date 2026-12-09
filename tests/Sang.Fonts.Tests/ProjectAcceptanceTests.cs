@@ -230,7 +230,7 @@ public sealed class ProjectAcceptanceTests
 
     [Theory]
     [InlineData(0x0010, false)]
-    [InlineData(0x1000, true)]
+    [InlineData(0x2000, true)]
     public void HandlesCompositeOverlapAndUnknownFlags(ushort flags, bool shouldReject)
     {
         var source = AddCompositeGlyph(LoadFont("base.ttf"), 2, 3);
