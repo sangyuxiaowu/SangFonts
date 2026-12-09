@@ -2,7 +2,7 @@
 
 **目标**：用 .NET 取代 Python 版工作室的字体栈（net10.0、net11.0）。本库负责字体文件层：读写 TTF/OTF/WOFF2、解析 `glyf` 与 CFF1 轮廓、编辑字形后重建字体。
 
-**当前状态（2026-12-09 复测）**：双框架各 **357 项测试通过**；固定字体语料 `Drop` 流水线 **3/3**；本机 `C:\Windows\Fonts` 诊断 **236/356（66.3%）**，不作为 CI 基线。NuGet `Sang.Fonts` 0.1.1 已在 net10.0/net11.0 验证；测试夹具现含一份 SIL OFL 授权的真实 GPOS 字体，来源和处理见 `tests/Sang.Fonts.Tests/Fixtures/gpos/NOTICE.txt`。
+**当前状态（2026-12-09 复测）**：双框架各 **360 项测试通过**；固定字体语料 `Drop` 流水线 **3/3**；本机 `C:\Windows\Fonts` 诊断 **236/356（66.3%）**，不作为 CI 基线。NuGet `Sang.Fonts` 0.1.1 已在 net10.0/net11.0 验证；测试夹具现含一份 SIL OFL 授权的真实 GPOS 字体，来源和处理见 `tests/Sang.Fonts.Tests/Fixtures/gpos/NOTICE.txt`。
 
 **覆盖率口径**：`docs/acceptance-log.md` 中的 182/352、226/351 是历史阶段数据，验收动作和分母不同，不可相加或直接作为当前严格口径的预期。仓库固定语料流水线基线为 3/3，仅用于可复现回归，不可与系统字体数据混算或外推。2026-12-09 本机系统字体诊断为 236/356；相较先前 226/355，候选集合新增 1 个文件，因此不把净增量解读为同一固定样本上的单独功能提升。失败首因分类及限制见 `docs/acceptance-log.md`；系统字体扫描不是 CI 输入。
 
@@ -25,7 +25,7 @@
 | P1 | [x] `GPOS` 标记附着 lookup 4/5/6（MarkToBase/Ligature/Mark），锚点 format 1/2/3 | OFL Noto Sans Devanagari + `अ़` 经 HarfBuzz 0.57.0 对拍：两字形 `(gid, advance, offset)` 为 `(5,764,0,0)`、`(104,0,-199,94)`，关闭 `blwm` 后 mark offset 为 `(0,0)`；合成测试覆盖 4/5/6、extension、锚点与 Device 边界。2026-12-09 固定语料 3/3、本机诊断 236/356。非空锚点引用字形禁止改轮廓/度量；format 2 点索引按 TrueType 轮廓验证，且拒绝 CFF 输出 |
 | P1 | [x] 对 `vhea`/`vmtx`/`VORG`、symbol cmap、`COLR`、`BASE`、`kern` 逐项决定保留、丢弃或拒绝 | 决策、真实字体证据与兼容性影响见 `docs/layout-tables.md` 和验收日志 |
 | P1 | [x] 决定 `RemoveGlyph` 与布局表的支持边界：保留拒绝并明确文档 | `GDEF`/`GPOS`/`GSUB`/`kern` 均拒绝删除；现有回归覆盖输出与拒绝行为 |
-| P2 | `GDEF.AttachList`：决定支持还是明确拒绝。本机 356 个字体扫描结果为 0 个样本，当前行为是整表拒绝（`FontEditor.Gdef.cs:30`） | 二选一落定。维持拒绝：README 支持范围写明、回归覆盖拒绝行为；若实现：最小合成夹具（2 字形 × 3 点）验点索引边界，不从 FEA 重建真实字体的 AttachList |
+| P2 | [x] `GDEF.AttachList` 附着点列表保留与校验 | coverage/数组数量、偏移、递增点索引和 TrueType 展开轮廓索引均校验；引用字形禁止改轮廓/度量，点索引表拒绝 CFF。合成边界测试 + OFL Noto Sans Devanagari 真实轮廓（测试注入 AttachList；上游字体本身不含该表） |
 | P2 | `Woff2Encoder` 固定 Q11/window24；CJK 单字体实测 8,129 ms | 先分段测量变换、组装、Brotli 压缩耗时；评估质量/体积取舍后再考虑参数化。WOFF2 使用共享 Brotli 流，不按表独立压缩；只在基准证明可行时并行化独立的预处理阶段 |
 | P2 | [x] 将 `FontEditorTests.cs`（拆分前 3,240 行）按职责拆为 partial 测试文件 | `net10.0` 与 `net11.0` 全部测试通过 |
 
@@ -35,7 +35,7 @@
 
 - [x] `FontEditor.Composite.cs:40`：原掩码排除 `0x0010`，导致带该位的复合字形整字拒绝；现在保留低 13 位并拒绝 `0x2000` 等未知位。`0x0010` 和未知位均有回归测试；固定语料 Drop 往返 3/3。3 个固定字体不是受影响真实字体的覆盖率证明，系统字体历史数据不与此基线混算。
 - [x] 评估扩大 `Drop` 白名单后决定维持现有范围；`MERG`/`PCLT`/`JSTF`/`TSIV`/垂直度量/`COLR`/`BASE` 的拒绝理由及本机首因统计见 `docs/layout-tables.md` 和 `docs/acceptance-log.md`。
-- [x] `FontEditor.Gpos.cs` 支持 lookup 1/2/4/5/6/7/8 及 type 9 extension；mark anchor 结构和点索引按 TrueType 轮廓验证，并限制锚点引用字形的编辑。真实 OFL 字体经 HarfBuzz 对拍，固定语料 3/3；系统字体诊断 236/356。上下文嵌套 mark lookup 与 `GDEF.AttachList` 仍不支持。
+- [x] `FontEditor.Gpos.cs` 支持 lookup 1/2/4/5/6/7/8 及 type 9 extension；mark anchor 结构和点索引按 TrueType 轮廓验证，并限制锚点引用字形的编辑。真实 OFL 字体经 HarfBuzz 对拍，固定语料 3/3；系统字体诊断 236/356。上下文嵌套 mark lookup 仍不支持。
 - [x] 保持损坏 `kern` 的显式拒绝：声明子表长度不足以容纳 pair 数时不尝试修复；回归覆盖长度/数量不匹配。实测 8 个字体属于此类，另 5 个因 pair 无序/重复被拒。
 - [x] `RemoveGlyph`（`FontEditor.cs:277`）只要保留 `GDEF`/`GPOS`/`GSUB`/`kern` 就拒；README 已说明限制，现有回归覆盖四类表。布局表 GID 引用重映射不在本库支持范围内。
 - [x] 明确带 `kern` 产物的默认 `Reject` 导入边界；用显式 `Preserve`/`Drop` 验证自身产物往返 | 默认入口拒绝回归，显式策略重读并重建后 `kern` 字节不变
@@ -109,7 +109,7 @@
 
 - [x] 表策略 `Reject`/`Preserve`/`Drop`；`DroppedTables` 上报实际丢弃项，含失效 `DSIG`。
 - [x] `kern` version 0 / format 0 透传；带 `kern` 禁止生成 CFF；`Preserve` 档才放行。
-- [x] 静态 `GDEF` 1.0/1.2：字形类别、标记附着类别、`MarkGlyphSets`、`LigCaretList` 的 `CaretValue` format 1（坐标）与 format 3（Device）。
+- [x] 静态 `GDEF` 1.0/1.2：字形类别、标记附着类别、`MarkGlyphSets`、`AttachList`，以及 `LigCaretList` 的 `CaretValue` format 1（坐标）与 format 3（Device）。
 - [x] 静态 `GPOS` 1.0：SinglePos/PairPos、mark lookup 4/5/6（锚点 format 1/2/3，含 extension 与 Device）、上下文 7/8 的 format 1/2/3、标记过滤集合；锚点引用字形禁止改度量/轮廓，format 2 验证点索引并拒绝 CFF 输出。
 - [x] 静态 `GSUB` 1.0 已知 lookup 类型与格式透传；长度 10 字节、三偏移全零的空表兼容。
 - [x] `LTSH` 受限重建（阈值全 1，要求 version 0、长度与字形数匹配）。

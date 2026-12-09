@@ -15,13 +15,15 @@ public sealed partial class FontEditor
     /// invalidates it, so preserving it would only produce a broken signature. The grid-fitting
     /// <c>gasp</c>, supported static <c>GSUB</c> and <c>GPOS</c> 1.0, and <c>GDEF</c>
     /// 1.0 and 1.2 tables are copied verbatim. GDEF supports glyph classes, mark glyph sets,
-    /// and coordinate-based ligature carets with optional device adjustments; glyphs referenced
-    /// by carets cannot have their outlines or metrics changed.
+    /// attachment point lists, and coordinate-based ligature carets with optional device
+    /// adjustments. Glyphs referenced by non-empty attachment lists or carets cannot have their
+    /// outlines or metrics changed.
     /// GPOS supports single and pair positioning, mark attachment lookups 4/5/6 with anchor
     /// formats 1/2/3, and glyph-, class- or coverage-based contexts that invoke single or pair
     /// lookups. Extensions and GDEF mark filtering sets are supported; variation values are not.
     /// Glyphs referenced by non-empty mark anchors cannot have their outlines or metrics changed.
-    /// Format 2 anchor point indices are validated against TrueType outlines and prevent CFF output.
+    /// GDEF attachment and format 2 anchor point indices are validated against TrueType outlines
+    /// and prevent CFF output.
     /// Fonts with these layout tables may append glyphs but cannot remove them; appended glyphs have default class 0
     /// and may therefore participate in existing class-based pair positioning.
     /// A supported TrueType <c>LTSH</c> table is rebuilt for unhinted glyphs;
@@ -161,6 +163,8 @@ public sealed partial class FontEditor
 
         var passthroughTables = new List<FontTable>();
         HashSet<int>? caretProtectedGlyphs = null;
+        HashSet<int>? gdefAttachProtectedGlyphs = null;
+        List<(int GlyphId, int PointIndex)> gdefPointIndexReferences = [];
         HashSet<int>? gposAnchorGlyphs = null;
         List<(int GlyphId, int PointIndex)> gposPointIndexReferences = [];
         int? markGlyphSetCount = null;
@@ -171,7 +175,8 @@ public sealed partial class FontEditor
                 if (tag == "GDEF")
                 {
                     caretProtectedGlyphs = ValidateStaticGdef(
-                        table.Span, info.Metrics.GlyphCount, out markGlyphSetCount);
+                        table.Span, info.Metrics.GlyphCount, out markGlyphSetCount,
+                        out gdefAttachProtectedGlyphs, out gdefPointIndexReferences);
                 }
                 else if (tag == "GPOS")
                 {
@@ -196,9 +201,11 @@ public sealed partial class FontEditor
                 passthroughTables.Add(new FontTable(tag, table.ToArray()));
             }
         }
-        if (gposPointIndexReferences.Count != 0 && font.OutlineKind != GlyphOutlineKind.TrueType)
+        var pointIndexReferences = new List<(int GlyphId, int PointIndex)>(gdefPointIndexReferences);
+        pointIndexReferences.AddRange(gposPointIndexReferences);
+        if (pointIndexReferences.Count != 0 && font.OutlineKind != GlyphOutlineKind.TrueType)
         {
-            throw new NotSupportedException("GPOS point-index anchors require TrueType outlines.");
+            throw new NotSupportedException("GDEF attachment points and GPOS point-index anchors require TrueType outlines.");
         }
 
         var (names, opaqueNames, languageTags) = ReadEditableNames(font, info.Names);
@@ -235,7 +242,9 @@ public sealed partial class FontEditor
             postIndices, postCustomNames, cffGlyphNameSids, cffCustomStrings, passthroughTables,
             hasLinearThresholds, languageTags, droppedTables);
         editor._caretProtectedGlyphs = caretProtectedGlyphs;
+        editor._gdefAttachProtectedGlyphs = gdefAttachProtectedGlyphs;
         editor._gposAnchorGlyphs = gposAnchorGlyphs;
+        editor._hasGdefPointAnchors = gdefPointIndexReferences.Count != 0;
         editor._hasGposPointAnchors = gposPointIndexReferences.Count != 0;
         editor._glyphs.Clear();
 
@@ -255,7 +264,7 @@ public sealed partial class FontEditor
                     .ReadGlyph(glyphId, aggregateBudget), null),
             _ => throw new NotSupportedException()
         };
-        var pointReferencesByGlyph = gposPointIndexReferences
+        var pointReferencesByGlyph = pointIndexReferences
             .GroupBy(reference => reference.GlyphId)
             .ToDictionary(group => group.Key, group => group.Select(reference => reference.PointIndex).ToArray());
         for (var glyphId = 0; glyphId < info.Metrics.GlyphCount; glyphId++)
@@ -265,7 +274,7 @@ public sealed partial class FontEditor
             if (pointReferencesByGlyph.TryGetValue(glyphId, out var pointIndices) &&
                 (pointCount is null || pointIndices.Any(pointIndex => pointIndex >= pointCount)))
             {
-                throw new InvalidDataException("A GPOS anchor references a point outside its glyph outline.");
+                throw new InvalidDataException("A layout attachment references a point outside its glyph outline.");
             }
 
             editor._glyphs.Add(new EditableGlyph(

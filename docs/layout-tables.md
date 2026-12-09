@@ -52,18 +52,18 @@
 支持 1.0 / 1.2：
 
 - `GlyphClassDef`（字形类别）与 `MarkAttachClassDef`（标记附着类别）原样保留；校验格式、范围、排序、类别值；
+- `AttachList`（附着点列表）校验 coverage 与数组数量、严格递增的点索引，并按 TrueType 展开轮廓验证索引；
 - `MarkGlyphSets`（1.2）格式 1，32 位 coverage 偏移；
 - `LigCaretList` 的 `CaretValue` **format 1（坐标）** 和 **format 3（Device 像素调整）**，含三种像素调整编码；
 - 追加字形属于默认 class 0；**禁止删除字形**。
 
 拒绝：
 
-- `AttachList`（点索引附着）—— 引用的是轮廓点序号，见下方「为什么 GID 不变也会错位」；
 - `CaretValue` format 2（点索引插入位置）；
 - 任何 `VariationIndex`；
 - 非 1.0/1.2 版本。
 
-**保护规则**：被非空 `LigCaretList` 引用的字形禁止修改轮廓或度量（度量不变时允许重复设置同一值），其他字形照常编辑。理由是插入位置是字体单位坐标，轮廓一改，光标停的地方就错。
+**保护规则**：被非空 `AttachList` 或 `LigCaretList` 引用的字形禁止修改轮廓或度量（度量不变时允许重复设置同一值），其他字形照常编辑。`AttachList` 点索引要求 TrueType 轮廓；这类字体不能生成 CFF 输出。
 
 ## `GPOS`
 
@@ -77,7 +77,7 @@
 
 上下文 7/8 仍只允许调用 SinglePos / PairPos（类型 1/2），不允许嵌套调用 mark lookup。任何非空 mark 锚点引用的字形都禁止修改轮廓或度量；未被锚点引用的字形仍可编辑。format 2 的点索引会对照 TrueType 轮廓点数验证；该格式要求 TrueType 输入，且不能生成 CFF 输出。extension、coverage/array 数量、mark class、设备表边界和总验证工作量均会检查。
 
-拒绝：**3（cursive）**、锚点里的 variation 值，以及 `GDEF.AttachList` 类附着。静态 OFL Noto Sans Devanagari 样本和合成边界用例已验证 mark lookup 保留；固定文本 `अ़` 用 HarfBuzz 对拍源字体和重建 TTF 的 glyph ID、advance、offset。对照 `blwm` 关闭时 mark offset 从 `(-199, 94)` 变为 `(0, 0)`，确认样本实际触发了 mark 定位；样本来源、变体实例化与剥除 hinting 的处理见测试夹具 [NOTICE.txt](../tests/Sang.Fonts.Tests/Fixtures/gpos/NOTICE.txt)。
+拒绝：**3（cursive）** 与锚点里的 variation 值。静态 OFL Noto Sans Devanagari 样本和合成边界用例已验证 mark lookup 保留；固定文本 `अ़` 用 HarfBuzz 对拍源字体和重建 TTF 的 glyph ID、advance、offset。对照 `blwm` 关闭时 mark offset 从 `(-199, 94)` 变为 `(0, 0)`，确认样本实际触发了 mark 定位；样本来源、变体实例化与剥除 hinting 的处理见测试夹具 [NOTICE.txt](../tests/Sang.Fonts.Tests/Fixtures/gpos/NOTICE.txt)。
 
 ## `GSUB`
 
@@ -89,7 +89,7 @@
 
 这是所有布局表透传的核心约束，不要只看 GID：
 
-- `GDEF.AttachList` 引用轮廓**点索引**，替换轮廓后点序变了，附着点就指到别处；
+- `GDEF.AttachList` 引用轮廓**点索引**，替换轮廓后点序变了，附着点就会指到别处，所以被引用字形禁止编辑；
 - `GDEF.LigCaretList` 与 `GPOS` anchor format 1/3 用**字体单位坐标**，轮廓或 `lsb` 一变，位置就可能不对；`GPOS` format 2 则直接引用轮廓点索引；
 - `LTSH` 按 GID 逐字形存阈值，字形数或顺序变化即失效；
 - `VDMX` 存预计算高度，度量一变即失效；

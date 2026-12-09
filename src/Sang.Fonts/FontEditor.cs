@@ -24,7 +24,9 @@ public sealed partial class FontEditor
     private (uint Range1, uint Range2)? _codePageRanges;
     private ushort? _fontSelectionFlags;
     private HashSet<int>? _caretProtectedGlyphs;
+    private HashSet<int>? _gdefAttachProtectedGlyphs;
     private HashSet<int>? _gposAnchorGlyphs;
+    private bool _hasGdefPointAnchors;
     private bool _hasGposPointAnchors;
     private HashSet<string>? _reservedGeneratedGlyphNames;
     private List<FontNameRecord> _nameRecords;
@@ -235,6 +237,11 @@ public sealed partial class FontEditor
                 throw new NotSupportedException("The glyph outline cannot be changed while preserving its GDEF ligature carets.");
             }
 
+            if (_gdefAttachProtectedGlyphs?.Contains(glyphId) == true)
+            {
+                throw new NotSupportedException("The glyph outline cannot be changed while preserving its GDEF attachment points.");
+            }
+
             if (_gposAnchorGlyphs?.Contains(glyphId) == true)
             {
                 throw new NotSupportedException("The glyph outline cannot be changed while preserving its GPOS mark anchors.");
@@ -266,6 +273,11 @@ public sealed partial class FontEditor
         if (glyph.Metrics != metrics && _caretProtectedGlyphs?.Contains(glyphId) == true)
         {
             throw new NotSupportedException("The glyph metrics cannot be changed while preserving its GDEF ligature carets.");
+        }
+
+        if (glyph.Metrics != metrics && _gdefAttachProtectedGlyphs?.Contains(glyphId) == true)
+        {
+            throw new NotSupportedException("The glyph metrics cannot be changed while preserving its GDEF attachment points.");
         }
 
         if (glyph.Metrics != metrics && _gposAnchorGlyphs?.Contains(glyphId) == true)

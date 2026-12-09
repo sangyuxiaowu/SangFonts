@@ -181,3 +181,11 @@ Format 2 的点索引以 TrueType 展开后的实际轮廓点数校验；CFF 输
 两份字体在两种开关状态下的 glyph ID 和全部位置值完全一致；关闭 `blwm` 后 mark offset 归零，确认样本实际触发了 mark 定位。合成回归另覆盖 lookup 4/5/6、extension、三种 anchor、Device 与无效 point index。
 
 改动后 `dotnet test .\SangFonts.slnx -f net10.0` 与 `dotnet test .\SangFonts.slnx -f net11.0` 各 **357/357** 通过；`python .\tests\coverage.py` 固定语料 **3/3**。本机 `C:\Windows\Fonts` 诊断为 **236/356（66.3%）**，相比先前 226/355 的候选集增加 1 个文件，不视为同一样本上的精确增量；不作为 CI 基线。系统字体中仍可见不支持的 GPOS context 调用类型与 extension 首因。fontTools 输出 3 条 `created timestamp seems very low` 警告，但未导致字体验收失败。
+
+## 2026-12-09 GDEF AttachList
+
+实现静态 `GDEF.AttachList` 保留与结构校验：coverage 与 AttachPoint 数量一致，偏移不落入 AttachList 头部，点索引严格递增并按 TrueType 展开后的实际轮廓点数检查。非空点列表引用的字形禁止改轮廓或度量；含点索引时要求 TrueType 输入并拒绝 CFF 输出。GDEF 其余未支持格式仍显式拒绝。
+
+未找到原生含 AttachList 的可分发真实字体，因此不声称 Noto Sans Devanagari 上游字体原生包含该表。回归在 SIL OFL Noto Sans Devanagari 的真实轮廓上注入一个测试 AttachList：GID 5（`uni0905`）有 71 个展开点，索引 0 有效；fontTools 独立解码同样的 AttachList 字节布局并确认 glyph/point index。合成测试覆盖保护规则、错误 coverage/offset/count、无序/越界点索引及 CFF 输入/输出拒绝；未验证实际排版客户端的 AttachList 行为。
+
+完成后 `dotnet test .\SangFonts.slnx -f net10.0` 与 `dotnet test .\SangFonts.slnx -f net11.0` 各 **360/360** 通过；`python .\tests\coverage.py` 固定语料仍为 **3/3**。Windows 字体扫描未重跑：此前 356 个样本中没有 AttachList，故不据此声称系统字体覆盖率变化。

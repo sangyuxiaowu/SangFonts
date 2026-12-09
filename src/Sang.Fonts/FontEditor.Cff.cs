@@ -9,6 +9,11 @@ public sealed partial class FontEditor
 
     private SfntFont BuildCffFont(GlyphWorkBudget? budget = null)
     {
+        if (_hasGdefPointAnchors)
+        {
+            throw new NotSupportedException("CFF output cannot preserve GDEF attachment point indices.");
+        }
+
         if (_hasGposPointAnchors)
         {
             throw new NotSupportedException("CFF output cannot preserve GPOS point-index anchors.");

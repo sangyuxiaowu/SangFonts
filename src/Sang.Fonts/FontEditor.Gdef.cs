@@ -5,9 +5,15 @@ namespace Sang.Fonts;
 public sealed partial class FontEditor
 {
     private static HashSet<int>? ValidateStaticGdef(
-        ReadOnlySpan<byte> table, int glyphCount, out int? markGlyphSetCount)
+        ReadOnlySpan<byte> table,
+        int glyphCount,
+        out int? markGlyphSetCount,
+        out HashSet<int> attachmentProtectedGlyphs,
+        out List<(int GlyphId, int PointIndex)> pointIndexReferences)
     {
         markGlyphSetCount = null;
+        attachmentProtectedGlyphs = [];
+        pointIndexReferences = [];
         if (table.Length < 12)
         {
             throw new InvalidDataException("The GDEF header is truncated.");
@@ -25,16 +31,13 @@ public sealed partial class FontEditor
             throw new InvalidDataException("The GDEF header is truncated.");
         }
 
-        if (BinaryPrimitives.ReadUInt16BigEndian(table[6..]) != 0)
-        {
-            throw new NotSupportedException("GDEF attachment points cannot be preserved.");
-        }
-
         var glyphClasses = BinaryPrimitives.ReadUInt16BigEndian(table[4..]);
+        var attachments = BinaryPrimitives.ReadUInt16BigEndian(table[6..]);
         var markClasses = BinaryPrimitives.ReadUInt16BigEndian(table[10..]);
         var ligatures = BinaryPrimitives.ReadUInt16BigEndian(table[8..]);
         var markSets = headerSize == 14 ? BinaryPrimitives.ReadUInt16BigEndian(table[12..]) : 0;
         if (glyphClasses != 0 && glyphClasses < headerSize ||
+            attachments != 0 && attachments < headerSize ||
             markClasses != 0 && markClasses < headerSize ||
             ligatures != 0 && ligatures < headerSize ||
             markSets != 0 && markSets < headerSize)
@@ -43,6 +46,7 @@ public sealed partial class FontEditor
         }
 
         var work = 1_000_000;
+        var protectedGlyphs = new HashSet<int>();
         ValidateGdefClassDefinition(table, glyphClasses, glyphCount, 4);
         ValidateGdefClassDefinition(table, markClasses, glyphCount, 255);
         if (markSets != 0)
@@ -50,9 +54,16 @@ public sealed partial class FontEditor
             markGlyphSetCount = ValidateGdefMarkSets(table, markSets, glyphCount, ref work);
         }
 
+        if (attachments != 0)
+        {
+            ValidateGdefAttachList(
+                table, attachments, glyphCount, ref work,
+                attachmentProtectedGlyphs, pointIndexReferences);
+        }
+
         if (ligatures == 0)
         {
-            return null;
+            return protectedGlyphs;
         }
 
         var coverageOffset = ReadGposU16(table, ligatures);
@@ -71,7 +82,6 @@ public sealed partial class FontEditor
 
         RequireGposRange(table, ligatures + 4L, ligatureCount * 2L);
         ConsumeGposWork(ref work, ligatureCount);
-        var protectedGlyphs = new HashSet<int>();
         for (var index = 0; index < ligatureCount; index++)
         {
             var relative = ReadGposU16(table, ligatures + 4L + index * 2L);
@@ -119,6 +129,69 @@ public sealed partial class FontEditor
         }
 
         return protectedGlyphs;
+    }
+
+    private static void ValidateGdefAttachList(
+        ReadOnlySpan<byte> table,
+        int offset,
+        int glyphCount,
+        ref int work,
+        HashSet<int> protectedGlyphs,
+        List<(int GlyphId, int PointIndex)> pointIndexReferences)
+    {
+        var coverageOffset = ReadGposU16(table, offset);
+        var attachCount = ReadGposU16(table, offset + 2L);
+        if (coverageOffset == 0)
+        {
+            throw new InvalidDataException("The GDEF attachment coverage offset is invalid.");
+        }
+
+        var attachHeaderSize = 4L + attachCount * 2L;
+        if (coverageOffset < attachHeaderSize)
+        {
+            throw new InvalidDataException("The GDEF attachment coverage overlaps its header.");
+        }
+
+        var glyphs = new List<int>();
+        var coverageCount = ValidateGposCoverage(
+            table, offset + coverageOffset, glyphCount, ref work, glyphs);
+        if (coverageCount != attachCount)
+        {
+            throw new InvalidDataException("The GDEF attachment coverage count is invalid.");
+        }
+
+        RequireGposRange(table, offset + 4L, attachCount * 2L);
+        ConsumeGposWork(ref work, attachCount);
+        for (var index = 0; index < attachCount; index++)
+        {
+            var relative = ReadGposU16(table, offset + 4L + index * 2L);
+            if (relative < attachHeaderSize)
+            {
+                throw new InvalidDataException("A GDEF attachment point offset is invalid.");
+            }
+
+            var attachPoint = offset + relative;
+            var pointCount = ReadGposU16(table, attachPoint);
+            RequireGposRange(table, attachPoint + 2L, pointCount * 2L);
+            ConsumeGposWork(ref work, pointCount);
+            var previous = -1;
+            for (var point = 0; point < pointCount; point++)
+            {
+                var pointIndex = ReadGposU16(table, attachPoint + 2L + point * 2L);
+                if (pointIndex <= previous)
+                {
+                    throw new InvalidDataException("GDEF attachment point indices are invalid or unordered.");
+                }
+
+                pointIndexReferences.Add((glyphs[index], pointIndex));
+                previous = pointIndex;
+            }
+
+            if (pointCount != 0)
+            {
+                protectedGlyphs.Add(glyphs[index]);
+            }
+        }
     }
 
     private static int ValidateGdefMarkSets(ReadOnlySpan<byte> table, int offset, int glyphCount, ref int work)

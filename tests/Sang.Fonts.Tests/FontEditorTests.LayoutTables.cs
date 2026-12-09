@@ -27,6 +27,63 @@ public sealed partial class FontEditorTests
     }
 
     [Fact]
+    public void PreservesGdefAttachListAndProtectsReferencedGlyphs()
+    {
+        var source = FontEditor.Create(1000, "Gdef Attach List", 800, -200);
+        source.AddGlyph(Box(), 600, 0);
+        source.AddGlyph(Box(), 600, 0);
+        var gdef = GdefWithAttachList(GdefHeader(), (1, [0, 2]));
+        var editor = FontEditor.From(source.BuildTrueType().WithTable("GDEF", gdef));
+
+        Assert.Throws<NotSupportedException>(() => editor.ReplaceGlyphOutline(1, Box()));
+        Assert.Throws<NotSupportedException>(() => editor.SetGlyphMetrics(1, 601, 0));
+        editor.ReplaceGlyphOutline(2, Box());
+        editor.SetGlyphMetrics(2, 601, 0);
+        Assert.Equal(gdef, editor.BuildTrueType().GetTable("GDEF").ToArray());
+        Assert.Throws<NotSupportedException>(() => editor.BuildOpenTypeCff());
+    }
+
+    [Fact]
+    public void RejectsMalformedGdefAttachListsAndPointIndices()
+    {
+        var source = FontEditor.Create(1000, "Gdef Attach Validation", 800, -200);
+        source.AddGlyph(Box(), 600, 0);
+        var font = source.BuildTrueType();
+
+        var invalidPoint = GdefWithAttachList(GdefHeader(), (1, [4]));
+        Assert.Throws<InvalidDataException>(() => FontEditor.From(font.WithTable("GDEF", invalidPoint)));
+
+        var unorderedPoints = GdefWithAttachList(GdefHeader(), (1, [2, 1]));
+        Assert.Throws<InvalidDataException>(() => FontEditor.From(font.WithTable("GDEF", unorderedPoints)));
+
+        var invalidGlyph = GdefWithAttachList(GdefHeader(), (2, [0]));
+        Assert.Throws<InvalidDataException>(() => FontEditor.From(font.WithTable("GDEF", invalidGlyph)));
+
+        var invalidOffset = GdefWithAttachList(GdefHeader(), (1, [0]));
+        BinaryPrimitives.WriteUInt16BigEndian(invalidOffset.AsSpan(6), 11);
+        Assert.Throws<InvalidDataException>(() => FontEditor.From(font.WithTable("GDEF", invalidOffset)));
+
+        var invalidCoverageOffset = GdefWithAttachList(GdefHeader(), (1, [0]));
+        var attachList = BinaryPrimitives.ReadUInt16BigEndian(invalidCoverageOffset.AsSpan(6));
+        BinaryPrimitives.WriteUInt16BigEndian(invalidCoverageOffset.AsSpan(attachList), 2);
+        Assert.Throws<InvalidDataException>(() => FontEditor.From(font.WithTable("GDEF", invalidCoverageOffset)));
+
+        var invalidAttachPointOffset = GdefWithAttachList(GdefHeader(), (1, [0]));
+        attachList = BinaryPrimitives.ReadUInt16BigEndian(invalidAttachPointOffset.AsSpan(6));
+        BinaryPrimitives.WriteUInt16BigEndian(invalidAttachPointOffset.AsSpan(attachList + 4), 4);
+        Assert.Throws<InvalidDataException>(() => FontEditor.From(font.WithTable("GDEF", invalidAttachPointOffset)));
+
+        var mismatchedCount = GdefWithAttachList(GdefHeader(), (1, [0]));
+        attachList = BinaryPrimitives.ReadUInt16BigEndian(mismatchedCount.AsSpan(6));
+        BinaryPrimitives.WriteUInt16BigEndian(mismatchedCount.AsSpan(attachList + 2), 2);
+        Assert.Throws<InvalidDataException>(() => FontEditor.From(font.WithTable("GDEF", mismatchedCount)));
+
+        var cffFont = source.BuildOpenTypeCff();
+        var validPoint = GdefWithAttachList(GdefHeader(), (1, [0]));
+        Assert.Throws<NotSupportedException>(() => FontEditor.From(cffFont.WithTable("GDEF", validPoint)));
+    }
+
+    [Fact]
     public void PreservesCoordinateLigatureCaretsAndProtectsReferencedGlyphs()
     {
         var source = FontEditor.Create(1000, "Gdef Carets", 800, -200);
@@ -355,7 +412,7 @@ public sealed partial class FontEditorTests
         var gdef = new byte[20];
         BinaryPrimitives.WriteUInt32BigEndian(gdef, 0x00010000);
         BinaryPrimitives.WriteUInt16BigEndian(gdef.AsSpan(6), 12);
-        Assert.Throws<NotSupportedException>(() => FontEditor.From(font.WithTable("GDEF", gdef)));
+        Assert.Throws<InvalidDataException>(() => FontEditor.From(font.WithTable("GDEF", gdef)));
 
         BinaryPrimitives.WriteUInt16BigEndian(gdef.AsSpan(6), 0);
         BinaryPrimitives.WriteUInt16BigEndian(gdef.AsSpan(4), 12);
@@ -505,6 +562,19 @@ public sealed partial class FontEditorTests
 
         Assert.Equal(gpos, editor.BuildTrueType().GetTable("GPOS").ToArray());
         Assert.Equal(gpos, editor.BuildOpenTypeCff().GetTable("GPOS").ToArray());
+    }
+
+    [Fact]
+    public void ValidatesGdefAttachListPointOnRealTrueTypeOutlines()
+    {
+        var source = SfntFont.Read(File.ReadAllBytes(FixturePath("gpos/NotoSansDevanagari-Regular.ttf")));
+        const ushort glyphId = 5;
+        var reader = new TrueTypeGlyphReader(source);
+        Assert.NotEmpty(reader.ReadGlyph(glyphId).Contours);
+        var gdef = GdefWithAttachList(source.GetTable("GDEF").ToArray(), (glyphId, [0]));
+        var editor = FontEditor.From(source.WithTable("GDEF", gdef));
+
+        Assert.Equal(gdef, editor.BuildTrueType().GetTable("GDEF").ToArray());
     }
 
     [Theory]
@@ -1565,6 +1635,62 @@ public sealed partial class FontEditorTests
             }
         }
 
+    }
+
+    private static byte[] GdefHeader()
+    {
+        var data = new byte[12];
+        BinaryPrimitives.WriteUInt32BigEndian(data, 0x00010000);
+        return data;
+    }
+
+    private static byte[] GdefWithAttachList(
+        byte[] baseTable, params (ushort GlyphId, ushort[] PointIndices)[] glyphs)
+    {
+        if (baseTable.Length < 12 || BinaryPrimitives.ReadUInt16BigEndian(baseTable.AsSpan(6)) != 0)
+        {
+            throw new ArgumentException("The GDEF base table must have an unused AttachList offset.", nameof(baseTable));
+        }
+
+        var data = new List<byte>(baseTable);
+        if ((data.Count & 1) != 0)
+        {
+            data.Add(0);
+        }
+
+        var attachListOffset = checked((ushort)data.Count);
+        var attachList = new List<byte>(new byte[4 + glyphs.Length * 2]);
+        WriteU16(attachList, 0, checked((ushort)(attachList.Count)));
+        WriteU16(attachList, 2, checked((ushort)glyphs.Length));
+        AppendU16(attachList, 1);
+        AppendU16(attachList, checked((ushort)glyphs.Length));
+        var previousGlyph = -1;
+        foreach (var (glyphId, pointIndices) in glyphs)
+        {
+            if (glyphId <= previousGlyph)
+            {
+                throw new ArgumentException("The GDEF coverage glyphs must be strictly increasing.", nameof(glyphs));
+            }
+
+            AppendU16(attachList, glyphId);
+            previousGlyph = glyphId;
+        }
+
+        for (var index = 0; index < glyphs.Length; index++)
+        {
+            WriteU16(attachList, 4 + index * 2, checked((ushort)attachList.Count));
+            var pointIndices = glyphs[index].PointIndices;
+            AppendU16(attachList, checked((ushort)pointIndices.Length));
+            foreach (var pointIndex in pointIndices)
+            {
+                AppendU16(attachList, pointIndex);
+            }
+        }
+
+        data.AddRange(attachList);
+        var result = data.ToArray();
+        BinaryPrimitives.WriteUInt16BigEndian(result.AsSpan(6), attachListOffset);
+        return result;
     }
 
     private static void AppendU16(List<byte> data, ushort value)
