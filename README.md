@@ -22,7 +22,7 @@ dotnet add package Sang.Fonts
 dotnet add reference src\Sang.Fonts\Sang.Fonts.csproj
 ```
 
-目标框架为 `net10.0` 和 `net11.0`；版本 0.1.0，API 仍可能调整。
+目标框架为 `net10.0` 和 `net11.0`；版本 0.1.1，API 仍可能调整。
 
 ## 按需求查入口
 
@@ -35,7 +35,8 @@ dotnet add reference src\Sang.Fonts\Sang.Fonts.csproj
 | 查字符映射到哪个字形（含非 BMP） | `CharacterMap.Read` |
 | 列出字形名、码位、度量 | `FontInfo.Read` |
 | 取字形轮廓点（直线 / 二次 / 三次） | `TrueTypeGlyphReader` / `CffGlyphReader` |
-| 算精确包围盒、做轮廓仿射变换 | `GlyphGeometry.GetBounds` / `GlyphTransform` |
+| 算轮廓面积、精确包围盒、展平、反转或变换 | `GlyphGeometry` / `GlyphTransforms` |
+| 按误差上界把轮廓中的三次曲线转二次曲线 | `CubicCurveConverter.ConvertContour` |
 | 打开 TTC 字体集 | `SfntFont.ReadCollection` |
 | 新增 / 替换 / 删除字形 | `FontEditor.AddGlyph` / `ReplaceGlyphOutline` / `RemoveGlyph` |
 | 改字符映射、字宽、家族名 | `FontEditor.MapCharacter` / `SetGlyphMetrics` / `RenameFamily` |
@@ -123,6 +124,31 @@ var faces = SfntFont.ReadCollection(
 using var input = File.OpenRead("collection.ttc");
 var faces = SfntFont.ReadCollection(input, SfntValidationLevel.Compatible, 64 * 1024 * 1024);
 ```
+
+### 轮廓几何
+
+```csharp
+var contour = new GlyphContour(new FontPoint(0, 0), [
+    new CubicSegment(new FontPoint(0, 100), new FontPoint(100, 100), new FontPoint(100, 0))
+]);
+double area = GlyphGeometry.GetSignedArea(contour);
+GlyphBounds bounds = GlyphGeometry.GetBounds(contour);
+IReadOnlyList<FontPoint> polygon = GlyphGeometry.Flatten(contour, tolerance: 0.1);
+GlyphContour reversed = GlyphGeometry.Reverse(contour);
+QuadraticContourConversion converted = CubicCurveConverter.ConvertContour(contour, maximumError: 0.1);
+```
+
+坐标和误差使用调用方当前的单位；只有写入字体时才是字体单位。轮廓隐式闭合，
+`CloseContour` 可显式补一条闭合直线；单点轮廓仍允许存在。面积为代数面积，
+Y 向上时正值表示逆时针，不据此判断孔洞或拓扑。展平结果不重复起点，
+误差是曲线到线段的控制凸包距离上界，不保证拓扑不变，点数限制为 100 万。
+反转会将隐式闭合线显式化。变换使用 `x'=M11*x+M12*y+TranslateX`、
+`y'=M21*x+M22*y+TranslateY`，矩阵系数和结果必须有限。
+
+`ConvertContour` 的 `MaximumErrorBound` 是逐段欧氏距离控制凸包上界，不包含字体
+整数坐标量化，也不保证拓扑不变；最多输出 100 万段。已有单段 `Convert` 按每个
+坐标分量约束误差。TrueType 写入复用同一细分核心，但单独计算含整数舍入的分量误差，
+默认上限为 0.6 字体单位；仅需生成 TTF 时可以直接交给 `FontEditor` 转换。
 
 ### 批量修改表
 

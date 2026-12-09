@@ -2,7 +2,7 @@ using System.Collections.ObjectModel;
 
 namespace Sang.Fonts;
 
-/// <summary>A point in font units.</summary>
+/// <summary>A point in the coordinate system of its outline.</summary>
 /// <param name="X">The horizontal coordinate.</param>
 /// <param name="Y">The vertical coordinate.</param>
 public readonly record struct FontPoint(double X, double Y);

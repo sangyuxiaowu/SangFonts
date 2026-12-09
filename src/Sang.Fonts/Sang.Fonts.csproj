@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <PackageId>Sang.Fonts</PackageId>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Title>Sang.Fonts — .NET TTF/OTF/WOFF2 font library</Title>
     <Authors>SangSQ</Authors>
     <Description>纯托管 .NET 字体库，零原生依赖：读写 TTF/OTF(SFNT)，读取 TTC 集合和 WOFF，读写 WOFF2；解析 glyf 简单/复合字形与 CFF1 Type 2 CharString（含 flex、subr、hintmask）；提供字符映射 cmap、字体名称 name、度量与精确包围盒；编辑字形、字宽、名称后重新生成 TrueType 或 OpenType CFF 字体（三次转二次误差 ≤0.6 unit）。Pure managed .NET 10/11 font library for reading and writing TrueType/OpenType (SFNT), WOFF2 encode/decode, WOFF decode, glyph outline parsing and font editing — no native libraries such as FreeType or libwoff2.</Description>

@@ -1,6 +1,6 @@
 namespace Sang.Fonts;
 
-/// <summary>A glyph's exact outline bounds in font units.</summary>
+/// <summary>Exact outline bounds in the outline's coordinate units.</summary>
 /// <param name="XMin">The minimum horizontal coordinate.</param>
 /// <param name="YMin">The minimum vertical coordinate.</param>
 /// <param name="XMax">The maximum horizontal coordinate.</param>
@@ -8,7 +8,7 @@ namespace Sang.Fonts;
 public readonly record struct GlyphBounds(double XMin, double YMin, double XMax, double YMax);
 
 /// <summary>Computes the geometric bounds of glyph outlines.</summary>
-public static class GlyphGeometry
+public static partial class GlyphGeometry
 {
     /// <summary>Gets exact curve bounds, or <see langword="null"/> for an empty outline.</summary>
     /// <param name="outline">The glyph outline.</param>
@@ -122,6 +122,20 @@ public static class GlyphGeometry
             var a = -p0 + 3 * p1 - 3 * p2 + p3;
             var b = 2 * (p0 - 2 * p1 + p2);
             var c = p1 - p0;
+            var scale = Math.Max(Math.Abs(a), Math.Max(Math.Abs(b), Math.Abs(c)));
+            if (scale == 0)
+            {
+                return;
+            }
+
+            if (!double.IsFinite(scale))
+            {
+                throw new ArgumentException("The outline exceeds the finite numerical range.");
+            }
+
+            a /= scale;
+            b /= scale;
+            c /= scale;
             if (a == 0)
             {
                 if (b != 0)
@@ -138,9 +152,16 @@ public static class GlyphGeometry
                 return;
             }
 
+            if (discriminant == 0)
+            {
+                IncludeCubicAt(start, first, second, end, -b / (2 * a));
+                return;
+            }
+
             var root = Math.Sqrt(discriminant);
-            IncludeCubicAt(start, first, second, end, (-b + root) / (2 * a));
-            IncludeCubicAt(start, first, second, end, (-b - root) / (2 * a));
+            var q = -0.5 * (b + Math.CopySign(root, b));
+            IncludeCubicAt(start, first, second, end, q / a);
+            IncludeCubicAt(start, first, second, end, c / q);
         }
 
         private void IncludeCubicAt(FontPoint start, FontPoint first, FontPoint second, FontPoint end, double t)

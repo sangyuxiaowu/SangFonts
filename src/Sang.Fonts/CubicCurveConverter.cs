@@ -1,9 +1,13 @@
 namespace Sang.Fonts;
 
+/// <summary>A converted contour and its maximum Euclidean control-hull error bound.</summary>
+public sealed record QuadraticContourConversion(GlyphContour Contour, double MaximumErrorBound);
+
 /// <summary>Approximates cubic Bézier curves with quadratic Bézier segments.</summary>
 public static class CubicCurveConverter
 {
     private const int MaximumSubdivisionDepth = 24;
+    private const int MaximumContourSegments = 1_000_000;
 
     /// <summary>Converts one cubic curve while bounding the geometric error.</summary>
     /// <param name="curve">The cubic curve to approximate.</param>
@@ -15,16 +19,61 @@ public static class CubicCurveConverter
     {
         ValidateInput(curve, start, maximumError);
         var result = new List<QuadraticSegment>();
-        Approximate(start, curve.Control1, curve.Control2, curve.End, maximumError, false, 0, true,
-            (control, end, _) => result.Add(new QuadraticSegment(control, end)));
+        Approximate(start, curve.Control1, curve.Control2, curve.End, maximumError, false, false, 0, true,
+            (control, end, _, _) => result.Add(new QuadraticSegment(control, end)));
         return result.AsReadOnly();
+    }
+
+    /// <summary>
+    /// Converts the cubic segments in a contour, preserving lines, quadratics and closure.
+    /// The error is a Euclidean control-hull bound in the contour's coordinate units.
+    /// This does not certify or repair topology.
+    /// </summary>
+    public static QuadraticContourConversion ConvertContour(GlyphContour contour, double maximumError)
+    {
+        ArgumentNullException.ThrowIfNull(contour);
+        if (!double.IsFinite(maximumError) || maximumError <= 0)
+            throw new ArgumentOutOfRangeException(nameof(maximumError));
+
+        GlyphCurveGeometry.Validate(contour.Start);
+        var result = new List<OutlineSegment>();
+        double maximum = 0;
+        var start = contour.Start;
+        void Add(OutlineSegment segment)
+        {
+            if (result.Count >= MaximumContourSegments)
+                throw new InvalidOperationException("Quadratic conversion exceeds the segment budget.");
+            result.Add(segment);
+        }
+
+        foreach (var segment in contour.Segments)
+        {
+            GlyphCurveGeometry.From(start, segment);
+            if (segment is CubicSegment cubic)
+            {
+                Approximate(start, cubic.Control1, cubic.Control2, cubic.End, maximumError, false, true, 0, true,
+                    (control, end, _, bound) =>
+                    {
+                        maximum = Math.Max(maximum, bound);
+                        Add(new QuadraticSegment(control, end));
+                    });
+            }
+            else
+            {
+                Add(segment);
+            }
+            start = segment.End;
+        }
+
+        return new QuadraticContourConversion(new GlyphContour(contour.Start, result), maximum);
     }
 
     internal static void ConvertForTrueType(
         CubicSegment curve, FontPoint start, double maximumError, Action<FontPoint, FontPoint, bool> emit)
     {
         ValidateInput(curve, start, maximumError);
-        Approximate(start, curve.Control1, curve.Control2, curve.End, maximumError, true, 0, true, emit);
+        Approximate(start, curve.Control1, curve.Control2, curve.End, maximumError, true, false, 0, true,
+            (control, end, isLast, _) => emit(control, end, isLast));
     }
 
     private static void Approximate(
@@ -34,9 +83,10 @@ public static class CubicCurveConverter
         FontPoint end,
         double maximumError,
         bool integerCoordinates,
+        bool euclideanError,
         int depth,
         bool isLast,
-        Action<FontPoint, FontPoint, bool> emit)
+        Action<FontPoint, FontPoint, bool, double> emit)
     {
         var control = new FontPoint(
             (3 * control1.X - start.X + 3 * control2.X - end.X) / 4,
@@ -44,11 +94,14 @@ public static class CubicCurveConverter
         var quadraticStart = integerCoordinates ? Round(start) : start;
         var quadraticControl = integerCoordinates ? Round(control) : control;
         var quadraticEnd = integerCoordinates ? Round(end) : end;
-        if (GetErrorBound(
+        var error = GetErrorBound(
                 start, control1, control2, end,
-                quadraticStart, quadraticControl, quadraticEnd) <= maximumError)
+                quadraticStart, quadraticControl, quadraticEnd, euclideanError);
+        if (!double.IsFinite(error))
+            throw new InvalidOperationException("Quadratic conversion exceeds the finite numerical range.");
+        if (error <= maximumError)
         {
-            emit(quadraticControl, quadraticEnd, isLast);
+            emit(quadraticControl, quadraticEnd, isLast, error);
             return;
         }
 
@@ -64,8 +117,8 @@ public static class CubicCurveConverter
         var p012 = Midpoint(p01, p12);
         var p123 = Midpoint(p12, p23);
         var midpoint = Midpoint(p012, p123);
-        Approximate(start, p01, p012, midpoint, maximumError, integerCoordinates, depth + 1, false, emit);
-        Approximate(midpoint, p123, p23, end, maximumError, integerCoordinates, depth + 1, isLast, emit);
+        Approximate(start, p01, p012, midpoint, maximumError, integerCoordinates, euclideanError, depth + 1, false, emit);
+        Approximate(midpoint, p123, p23, end, maximumError, integerCoordinates, euclideanError, depth + 1, isLast, emit);
     }
 
     private static double GetErrorBound(
@@ -75,7 +128,8 @@ public static class CubicCurveConverter
         FontPoint cubicEnd,
         FontPoint quadraticStart,
         FontPoint quadraticControl,
-        FontPoint quadraticEnd)
+        FontPoint quadraticEnd,
+        bool euclideanError)
     {
         var elevatedControl1 = new FontPoint(
             (quadraticStart.X + 2 * quadraticControl.X) / 3,
@@ -83,9 +137,12 @@ public static class CubicCurveConverter
         var elevatedControl2 = new FontPoint(
             (2 * quadraticControl.X + quadraticEnd.X) / 3,
             (2 * quadraticControl.Y + quadraticEnd.Y) / 3);
+        double Error(FontPoint a, FontPoint b) => euclideanError
+            ? double.Hypot(a.X - b.X, a.Y - b.Y)
+            : CoordinateError(a, b);
         return Math.Max(
-            Math.Max(CoordinateError(cubicStart, quadraticStart), CoordinateError(cubicControl1, elevatedControl1)),
-            Math.Max(CoordinateError(cubicControl2, elevatedControl2), CoordinateError(cubicEnd, quadraticEnd)));
+            Math.Max(Error(cubicStart, quadraticStart), Error(cubicControl1, elevatedControl1)),
+            Math.Max(Error(cubicControl2, elevatedControl2), Error(cubicEnd, quadraticEnd)));
     }
 
     private static double CoordinateError(FontPoint first, FontPoint second) =>

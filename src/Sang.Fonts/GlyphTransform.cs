@@ -13,6 +13,13 @@ public readonly record struct GlyphTransform(
 /// <summary>Transforms glyph outlines without mutating their source contours.</summary>
 public static class GlyphTransforms
 {
+    /// <summary>Applies an affine transformation to one contour without changing its source.</summary>
+    public static GlyphContour Apply(GlyphContour contour, GlyphTransform transform)
+    {
+        ArgumentNullException.ThrowIfNull(contour);
+        return Apply(new GlyphOutline([contour]), transform).Contours[0];
+    }
+
     /// <summary>Applies an affine transformation to every point and control point.</summary>
     /// <param name="outline">The source glyph outline.</param>
     /// <param name="transform">The affine transformation.</param>
