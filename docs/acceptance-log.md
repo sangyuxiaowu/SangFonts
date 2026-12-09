@@ -141,3 +141,22 @@ fuzz 回归：固定种子，5,000 个长度 0–256 字节的随机容器、5,0
 新增 `python tests/coverage.py` 固定流水线，工具版本为 .NET SDK 11.0.100、Python 3.15、fontTools 4.69.1。语料使用仓库作者创作且授权源码测试分发的 `base.ttf`、`base.otf`、`fixture-cff.otf`，以 SHA-256 锁定；不读取本机系统字体。2026-12-09 实测 3/3 字体完成 `Drop` 导入、TTF 写出、Sang.Fonts 回读、fontTools `checkChecksums=2`、save/reload 及 glyph count、cmap→GID、advance、TrueType lsb、轮廓边界（容差 0.6 units）、布局表字节比对，共 238 个字形。CFF 转 TTF 的 lsb 按输出轮廓下界校验，不要求与 CFF 输入数值相同。
 
 基线失败验证：将一个字体的 manifest SHA-256 故意改错后，脚本输出 2/3（66.7%）及具体 `manifest` 失败原因，并以退出码 1 结束。此固定语料规模有限，结果是回归基线，不代表系统字体覆盖率；系统字体只允许作为本机诊断。
+
+可选本机诊断 `python tests/coverage.py --system-fonts C:\Windows\Fonts --csv <path>` 同日扫描 356 个 TTF/OTF 文件，226 个完成同样的写出、回读和 fontTools 比对；其中 1 个输入 SFNT 签名无效，故为 **226/355 个有效候选通过（63.7%）**。失败首因分布如下（不互斥影响，只记录每字体的第一个阻挡原因）：
+
+| 首个失败原因 | 数量 |
+| --- | ---: |
+| `MERG` | 26 |
+| `vhea` | 22 |
+| GPOS extension lookup | 21 |
+| GPOS lookup 类型或标志 | 11 |
+| Windows symbol cmap | 10 |
+| `kern` pair 数据截断 | 8 |
+| `HVAR` | 6 |
+| `kern` pair GID / 顺序非法 | 5 |
+| `JSTF` / `PCLT` / `TSIV`（各） | 4 |
+| `VORG` | 3 |
+| `BASE` | 2 |
+| `COLR` / `LTSH` / CFF subroutine / 无效 SFNT 签名（各） | 1 |
+
+该扫描为本机 Windows 字体的临时诊断，不进入仓库语料或 CI；计数不表示丢弃某一表后可通过的字体数。基于这些结果暂不增加 `DropLayout` / `DropLegacy` API，理由与潜在语义损失见 `layout-tables.md`。

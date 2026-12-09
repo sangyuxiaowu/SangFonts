@@ -9,6 +9,7 @@ from io import BytesIO
 import json
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -95,17 +96,17 @@ def compare_semantics(source: TTFont, output: TTFont) -> tuple[int, str | None]:
     return len(output_order), None
 
 
-def check_font(path: Path, expected_hash: str, output_path: Path) -> dict[str, Any]:
+def check_font(path: Path, expected_hash: str | None, output_path: Path) -> dict[str, Any]:
     actual_hash = sha256(path)
     row: dict[str, Any] = {
-        "font": path.relative_to(ROOT).as_posix(),
+        "font": path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else str(path),
         "sha256": actual_hash,
         "status": "FAIL",
         "stage": "manifest",
         "glyph_count": "",
         "reason": "",
     }
-    if actual_hash != expected_hash:
+    if expected_hash is not None and actual_hash != expected_hash:
         row["reason"] = f"SHA-256 differs from manifest: expected {expected_hash}"
         return row
 
@@ -151,11 +152,17 @@ def check_font(path: Path, expected_hash: str, output_path: Path) -> dict[str, A
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
+    source_group = parser.add_mutually_exclusive_group()
+    source_group.add_argument(
         "--manifest",
         type=Path,
         default=ROOT / "tests" / "coverage-corpus.json",
         help="font corpus and hash baseline",
+    )
+    source_group.add_argument(
+        "--system-fonts",
+        type=Path,
+        help="optional local TTF/OTF diagnostics directory; not a CI baseline",
     )
     parser.add_argument(
         "--csv",
@@ -165,8 +172,21 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
-    fonts = manifest["fonts"]
+    manifest_path = args.manifest or ROOT / "tests" / "coverage-corpus.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    diagnostic = args.system_fonts is not None
+    if diagnostic:
+        if not args.system_fonts.is_dir():
+            parser.error(f"system font directory does not exist: {args.system_fonts}")
+        fonts = [
+            {"path": str(path), "sha256": None}
+            for path in sorted(args.system_fonts.iterdir(), key=lambda item: item.name.casefold())
+            if path.is_file() and path.suffix.lower() in {".ttf", ".otf"}
+        ]
+        if not fonts:
+            parser.error(f"no TTF or OTF files found in: {args.system_fonts}")
+    else:
+        fonts = manifest["fonts"]
     rows: list[dict[str, Any]] = []
     tool_error = None
     try:
@@ -256,6 +276,13 @@ def main() -> int:
     for row in rows:
         if row["status"] == "FAIL":
             print(f"{row['font']}: {row['stage']}: {row['reason']}", file=sys.stderr)
+
+    failures = Counter(row["reason"] or row["stage"] for row in rows if row["status"] == "FAIL")
+    for reason, count in failures.most_common():
+        print(f"{count} fonts: {reason}", file=sys.stderr)
+
+    if diagnostic:
+        return 0
 
     minimum = float(manifest["minimumPassRatePercent"])
     minimum_count = int(manifest["minimumFontCount"])

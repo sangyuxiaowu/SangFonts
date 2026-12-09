@@ -10,4 +10,4 @@
 
 分工规矩：同一件事不要在两处写两套说法。契约写 README，数字与过程写 acceptance-log，理由写 layout-tables；状态、清单与计划在 `../TODO.md`，不另开计划文档。
 
-固定语料覆盖率：安装 `tests/coverage-requirements.txt` 后运行 `python tests/coverage.py`。脚本校验 .NET SDK、Python/fontTools 版本和语料 SHA-256，执行 `Drop` 导入、TTF 写出、Sang.Fonts 回读、fontTools checksum/save/reload 及 cmap、度量、轮廓边界和布局表比对，输出 `coverage-results.csv`；未达到 `tests/coverage-corpus.json` 基线会失败。本机字体抽样仍用 `tests/compare-fonttools.py --system-ttf <目录>`，仅为可选诊断，不属于 CI 基线。
+固定语料覆盖率：安装 `tests/coverage-requirements.txt` 后运行 `python tests/coverage.py`。脚本校验 .NET SDK、Python/fontTools 版本和语料 SHA-256，执行 `Drop` 导入、TTF 写出、Sang.Fonts 回读、fontTools checksum/save/reload 及 cmap、度量、轮廓边界和布局表比对，输出 `coverage-results.csv`；未达到 `tests/coverage-corpus.json` 基线会失败。本机系统字体完整编辑诊断可运行 `python tests/coverage.py --system-fonts <目录> --csv <path>`，不会作为 CI 输入或覆盖率基线；只比较读取语义时仍可用 `tests/compare-fonttools.py --system-ttf <目录>`。
