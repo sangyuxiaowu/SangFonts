@@ -1,6 +1,6 @@
 # Sang.Fonts 开发清单
 
-**目标**：用 .NET 取代 Python 版工作室的字体栈（net10.0、net11.0）。本库负责字体文件层：读写 TTF/OTF/WOFF2、解析 `glyf` 与 CFF1 轮廓、编辑字形后重建字体。Python 侧 `lib/` 里的 fontTools 路径是要被换掉的对象，不是长期依赖；工作室其余能力（切分、OCR、描摹、存储、HTTP API）归谁做见下方计划。
+**目标**：用 .NET 取代 Python 版工作室的字体栈（net10.0、net11.0）。本库负责字体文件层：读写 TTF/OTF/WOFF2、解析 `glyf` 与 CFF1 轮廓、编辑字形后重建字体。
 
 **当前状态（2026-12-09 复测）**：双框架各 **357 项测试通过**；固定字体语料 `Drop` 流水线 **3/3**；本机 `C:\Windows\Fonts` 诊断 **236/356（66.3%）**，不作为 CI 基线。NuGet `Sang.Fonts` 0.1.1 已在 net10.0/net11.0 验证；测试夹具现含一份 SIL OFL 授权的真实 GPOS 字体，来源和处理见 `tests/Sang.Fonts.Tests/Fixtures/gpos/NOTICE.txt`。
 
@@ -24,12 +24,10 @@
 | P0 | [x] 修复复合字形保留位掩码误判（`FontEditor.Composite.cs:40`），为 `0x0010` 与未知位添加回归测试 | 受影响字体能越过复合字形检查；固定语料严格流水线实测 3/3，不预设 78→226 |
 | P0 | [x] 建立可复现的覆盖率流水线：固定、可分发且有许可的字体语料，导入+写出+回读+fontTools 校验 | `python tests/coverage.py` 输出 CSV；固定工具/语料版本与基线，低于基线失败；系统字体诊断不作为 CI 输入 |
 | P0 | [x] 在基线重跑后定义表策略：评估 `DropLayout`（`GPOS`/`GSUB`/`GDEF`/`kern`）与 `DropLegacy`（`MERG`/`PCLT`/`JSTF`/`TSIV`/`VORG`/`vhea`/`vmtx`） | 不改变既有 `Reject`/`Preserve`/`Drop` 行为；记录丢弃损失与分组决策；系统字体首因诊断见验收记录 |
-| P1 | 对照 Python `lib/` 的 35 个 .py，按工作室需求标记已覆盖/待补/不迁，不要求逐文件一对一迁移 | 对照表落 docs；每个缺口有使用场景、归属和取舍 |
 | P1 | [x] `GPOS` 标记附着 lookup 4/5/6（MarkToBase/Ligature/Mark），锚点 format 1/2/3 | OFL Noto Sans Devanagari + `अ़` 经 HarfBuzz 0.57.0 对拍：两字形 `(gid, advance, offset)` 为 `(5,764,0,0)`、`(104,0,-199,94)`，关闭 `blwm` 后 mark offset 为 `(0,0)`；合成测试覆盖 4/5/6、extension、锚点与 Device 边界。2026-12-09 固定语料 3/3、本机诊断 236/356。非空锚点引用字形禁止改轮廓/度量；format 2 点索引按 TrueType 轮廓验证，且拒绝 CFF 输出 |
 | P1 | `GDEF.AttachList` 点索引附着 | 固定真实字体验证点索引有效性；轮廓改动可能使索引失效，明确拒绝/重建规则并做 HarfBuzz 或独立解析验证 |
 | P1 | [x] 对 `vhea`/`vmtx`/`VORG`、symbol cmap、`COLR`、`BASE`、`kern` 逐项决定保留、丢弃或拒绝 | 决策、真实字体证据与兼容性影响见 `docs/layout-tables.md` 和验收日志 |
 | P1 | [x] 决定 `RemoveGlyph` 与布局表的支持边界：保留拒绝并明确文档 | `GDEF`/`GPOS`/`GSUB`/`kern` 均拒绝删除；现有回归覆盖输出与拒绝行为 |
-| P2 | Studio 集成边界：OpenCV 切分、potrace 描摹、`skia-pathops` 布尔、OCR 留 Python 还是 .NET 重做（不阻塞字体库覆盖率） | 每项结论与理由写进集成/架构文档 |
 | P2 | 提示丢弃的断行影响量化（8px ±1px 只有抽样） | 可复现命令 + 对照表 |
 | P2 | `Woff2Encoder` 固定 Q11/window24；CJK 单字体实测 8,129 ms | 先分段测量变换、组装、Brotli 压缩耗时；评估质量/体积取舍后再考虑参数化。WOFF2 使用共享 Brotli 流，不按表独立压缩；只在基准证明可行时并行化独立的预处理阶段 |
 | P2 | [x] 将 `FontEditorTests.cs`（拆分前 3,240 行）按职责拆为 partial 测试文件 | `net10.0` 与 `net11.0` 各 332 项测试通过 |
@@ -48,7 +46,6 @@
 - [x] 增加元数据写入入口 `SetFontRevision`、`SetVersionString`、`SetCodePageRanges`、`SetFontSelectionFlags`、`RenameSubfamily`；name ID 2/4/5/6/17/18 同步更新，OS/2 v0 在写代码页范围时升级至 v1。
 - [x] 将 README / NuGet README 的 `182` 个 `Drop` 结果明确标为 2026-12-08 历史验收，并指向固定基线和验收记录；不将系统字体诊断作为当前通用覆盖率。
 - [x] 复测 README 标注的 NuGet 0.1.1；net10.0 / net11.0 包引用均可创建 TrueType 并完成 WOFF2 编解码。
-- [ ] 与 `HandwritingSegmentation` 统一几何模型：本库已提供共享面积、包围盒、展平、求值、闭合、反转、变换及整轮廓三次转二次，Studio 仍需迁移并验证字体写入闭环；孔洞角色由拓扑分析决定，不在单条轮廓上猜测。
 
 ## 已完成
 
