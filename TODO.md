@@ -40,7 +40,7 @@
 
 - [x] `FontEditor.Composite.cs:40`：原掩码排除 `0x0010`，导致带该位的复合字形整字拒绝；现在保留低 13 位并拒绝 `0x2000` 等未知位。`0x0010` 和未知位均有回归测试；固定语料 Drop 往返 3/3。3 个固定字体不是受影响真实字体的覆盖率证明，系统字体历史数据不与此基线混算。
 - [x] 评估扩大 `Drop` 白名单后决定维持现有范围；`MERG`/`PCLT`/`JSTF`/`TSIV`/垂直度量/`COLR`/`BASE` 的拒绝理由及本机首因统计见 `docs/layout-tables.md` 和 `docs/acceptance-log.md`。
-- [ ] `FontEditor.Gpos.cs` 支持 lookup 1/2/7/8，以及 type 9 extension 包装这些类型；尚不支持底层 lookup 4/5/6。主流字体普遍使用标记附着类型，实测有 21 个字体在此类能力处受阻（需用统一语料流水线复核首个失败原因）。
+- [x] `FontEditor.Gpos.cs` 支持 lookup 1/2/4/5/6/7/8 及 type 9 extension；mark anchor 结构和点索引按 TrueType 轮廓验证，并限制锚点引用字形的编辑。真实 OFL 字体经 HarfBuzz 对拍，固定语料 3/3；系统字体诊断 236/356。上下文嵌套 mark lookup 与 `GDEF.AttachList` 仍不支持。
 - [x] 保持损坏 `kern` 的显式拒绝：声明子表长度不足以容纳 pair 数时不尝试修复；回归覆盖长度/数量不匹配。实测 8 个字体属于此类，另 5 个因 pair 无序/重复被拒。
 - [x] `RemoveGlyph`（`FontEditor.cs:277`）只要保留 `GDEF`/`GPOS`/`GSUB`/`kern` 就拒；README 已说明限制，现有回归覆盖四类表。布局表 GID 引用重映射不在本库支持范围内。
 - [x] 明确带 `kern` 产物的默认 `Reject` 导入边界；用显式 `Preserve`/`Drop` 验证自身产物往返 | 默认入口拒绝回归，显式策略重读并重建后 `kern` 字节不变
