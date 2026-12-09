@@ -2,7 +2,9 @@
 
 **目标**：用 .NET 取代 Python 版工作室的字体栈（net10.0、net11.0）。本库负责字体文件层：读写 TTF/OTF/WOFF2、解析 `glyf` 与 CFF1 轮廓、编辑字形后重建字体。Python 侧 `lib/` 里的 fontTools 路径是要被换掉的对象，不是长期依赖；工作室其余能力（切分、OCR、描摹、存储、HTTP API）归谁做见下方计划。
 
-**当前状态（2026-12-08 复测，本机 Windows + fontTools 4.69.1）**：`src/` 53 个 .cs / 8,998 行，`tests/` 35 个文件 / 6,015 行；双框架各 326 项测试通过（各 1 秒，说明测试里没有重语料）；夹具只有 latin 基字体（`base.ttf` 37,100 B、`base.otf` 25,652 B、`base.woff2` 18,664 B、`fixture-cff.otf` 4,320 B）。严格 `Drop` 口径实测 **78/355 可导入、写出、回读并通过语义比对（21.9%）**：候选 356 个字体文件（352 TTF + 4 OTF），1 个（`mstmc.ttf`）读不开；有效候选为 355 个。78 个产物经 fontTools（`checkChecksums=2`、save→reload、按 GID 比对 cmap/hmtx/GPOS/GSUB/GDEF/kern）验收 0 差异；34 个字体字形名被改写（源 `post` 3.0，属预期）。性能：SIMLI 21,992 字形导入 451 ms、写 TTF 161 ms、转 CFF 36,556 KB；微软雅黑 TTC face 读 93 ms；WOFF2 9,006 KB → 2,727 KB 需 8,129 ms。NuGet.org 已验证安装 Sang.Fonts 0.1.1；net10.0 和 net11.0 均通过创建 TrueType 并 WOFF2 编解码的包 API 冒烟。
+**当前状态（2026-12-08 复测，本机 Windows + fontTools 4.69.1）**：`src/` 53 个 .cs / 8,998 行，`tests/` 35 个文件 / 6,015 行；双框架各 326 项测试通过（各 1 秒，说明测试里没有重语料）；夹具只有 latin 基字体（`base.ttf` 37,100 B、`base.otf` 25,652 B、`base.woff2` 18,664 B、`fixture-cff.otf` 4,320 B）。严格 `Drop` 口径实测 **78/355 可导入、写出、回读并通过语义比对（21.9%）**：候选 356 个字体文件（352 TTF + 4 OTF），1 个（`mstmc.ttf`）读不开；有效候选为 355 个。78 个产物经 fontTools（`checkChecksums=2`、save→reload、按 GID 比对 cmap/hmtx/GPOS/GSUB/GDEF/kern）验收 0 差异；34 个字体字形名被改写（源 `post` 3.0，属预期）。性能：SIMLI 21,992 字形导入 451 ms、写 TTF 161 ms、转 CFF 36,556 KB；微软雅黑 TTC face 读 93 ms；WOFF2 9,006 KB → 2,727 KB 需 8,129 ms。NuGet 已验证安装与调用 0.1.0；README 当前标注 0.1.1，需确认并复测当前发布版本。
+
+**NuGet 复测（2026-12-09）**：从 NuGet.org 安装 `Sang.Fonts` 0.1.1 后，在 `net10.0` 与 `net11.0` 临时项目中均通过创建 TrueType 并完成 WOFF2 编解码的包 API 冒烟。
 
 **覆盖率口径**：上述 78/355 包含写出、回读和语义比对；`docs/acceptance-log.md` 中的 182/352、226/351 是历史阶段数据，验收动作和分母不同，不可相加或直接作为当前严格口径的预期。仓库固定语料流水线基线为 3/3，仅用于可复现回归，不可与系统字体数据混算或外推。2026-12-09 本机同流程可选诊断为 226/355 个有效候选通过；失败首因分类及限制见 `docs/acceptance-log.md`。系统字体扫描不是 CI 输入。
 
