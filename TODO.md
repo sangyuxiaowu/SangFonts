@@ -4,8 +4,6 @@
 
 **当前状态（2026-12-09 复测）**：双框架各 **357 项测试通过**；固定字体语料 `Drop` 流水线 **3/3**；本机 `C:\Windows\Fonts` 诊断 **236/356（66.3%）**，不作为 CI 基线。NuGet `Sang.Fonts` 0.1.1 已在 net10.0/net11.0 验证；测试夹具现含一份 SIL OFL 授权的真实 GPOS 字体，来源和处理见 `tests/Sang.Fonts.Tests/Fixtures/gpos/NOTICE.txt`。
 
-**NuGet 复测（2026-12-09）**：从 NuGet.org 安装 `Sang.Fonts` 0.1.1 后，在 `net10.0` 与 `net11.0` 临时项目中均通过创建 TrueType 并完成 WOFF2 编解码的包 API 冒烟。
-
 **覆盖率口径**：`docs/acceptance-log.md` 中的 182/352、226/351 是历史阶段数据，验收动作和分母不同，不可相加或直接作为当前严格口径的预期。仓库固定语料流水线基线为 3/3，仅用于可复现回归，不可与系统字体数据混算或外推。2026-12-09 本机系统字体诊断为 236/356；相较先前 226/355，候选集合新增 1 个文件，因此不把净增量解读为同一固定样本上的单独功能提升。失败首因分类及限制见 `docs/acceptance-log.md`；系统字体扫描不是 CI 输入。
 
 **文档分工**：
@@ -21,18 +19,17 @@
 
 | 优先级 | 事项 | 验收 |
 | --- | --- | --- |
-| P0 | [x] 修复复合字形保留位掩码误判（`FontEditor.Composite.cs:40`），为 `0x0010` 与未知位添加回归测试 | 受影响字体能越过复合字形检查；固定语料严格流水线实测 3/3，不预设 78→226 |
+| P0 | [x] 修复复合字形保留位掩码误判（`FontEditor.Composite.cs:40`），为 `0x0010` 与未知位添加回归测试 | 受影响字体能越过复合字形检查；固定语料严格流水线实测 3/3，不预设覆盖率数字 |
 | P0 | [x] 建立可复现的覆盖率流水线：固定、可分发且有许可的字体语料，导入+写出+回读+fontTools 校验 | `python tests/coverage.py` 输出 CSV；固定工具/语料版本与基线，低于基线失败；系统字体诊断不作为 CI 输入 |
 | P0 | [x] 在基线重跑后定义表策略：评估 `DropLayout`（`GPOS`/`GSUB`/`GDEF`/`kern`）与 `DropLegacy`（`MERG`/`PCLT`/`JSTF`/`TSIV`/`VORG`/`vhea`/`vmtx`） | 不改变既有 `Reject`/`Preserve`/`Drop` 行为；记录丢弃损失与分组决策；系统字体首因诊断见验收记录 |
 | P1 | [x] `GPOS` 标记附着 lookup 4/5/6（MarkToBase/Ligature/Mark），锚点 format 1/2/3 | OFL Noto Sans Devanagari + `अ़` 经 HarfBuzz 0.57.0 对拍：两字形 `(gid, advance, offset)` 为 `(5,764,0,0)`、`(104,0,-199,94)`，关闭 `blwm` 后 mark offset 为 `(0,0)`；合成测试覆盖 4/5/6、extension、锚点与 Device 边界。2026-12-09 固定语料 3/3、本机诊断 236/356。非空锚点引用字形禁止改轮廓/度量；format 2 点索引按 TrueType 轮廓验证，且拒绝 CFF 输出 |
 | P1 | `GDEF.AttachList` 点索引附着 | 固定真实字体验证点索引有效性；轮廓改动可能使索引失效，明确拒绝/重建规则并做 HarfBuzz 或独立解析验证 |
 | P1 | [x] 对 `vhea`/`vmtx`/`VORG`、symbol cmap、`COLR`、`BASE`、`kern` 逐项决定保留、丢弃或拒绝 | 决策、真实字体证据与兼容性影响见 `docs/layout-tables.md` 和验收日志 |
 | P1 | [x] 决定 `RemoveGlyph` 与布局表的支持边界：保留拒绝并明确文档 | `GDEF`/`GPOS`/`GSUB`/`kern` 均拒绝删除；现有回归覆盖输出与拒绝行为 |
-| P2 | 提示丢弃的断行影响量化（8px ±1px 只有抽样） | 可复现命令 + 对照表 |
 | P2 | `Woff2Encoder` 固定 Q11/window24；CJK 单字体实测 8,129 ms | 先分段测量变换、组装、Brotli 压缩耗时；评估质量/体积取舍后再考虑参数化。WOFF2 使用共享 Brotli 流，不按表独立压缩；只在基准证明可行时并行化独立的预处理阶段 |
-| P2 | [x] 将 `FontEditorTests.cs`（拆分前 3,240 行）按职责拆为 partial 测试文件 | `net10.0` 与 `net11.0` 各 332 项测试通过 |
+| P2 | [x] 将 `FontEditorTests.cs`（拆分前 3,240 行）按职责拆为 partial 测试文件 | `net10.0` 与 `net11.0` 全部测试通过 |
 
-## 实测缺口（2026-12-08 复测）
+## 实测缺口与处置
 
 候选语料 `C:\Windows\Fonts` 全量 356 个字体文件；逐字体 `FromWithTablePolicy(Drop)` → `BuildTrueType()` → `ToArray()` → 回读。
 
@@ -42,10 +39,9 @@
 - [x] 保持损坏 `kern` 的显式拒绝：声明子表长度不足以容纳 pair 数时不尝试修复；回归覆盖长度/数量不匹配。实测 8 个字体属于此类，另 5 个因 pair 无序/重复被拒。
 - [x] `RemoveGlyph`（`FontEditor.cs:277`）只要保留 `GDEF`/`GPOS`/`GSUB`/`kern` 就拒；README 已说明限制，现有回归覆盖四类表。布局表 GID 引用重映射不在本库支持范围内。
 - [x] 明确带 `kern` 产物的默认 `Reject` 导入边界；用显式 `Preserve`/`Drop` 验证自身产物往返 | 默认入口拒绝回归，显式策略重读并重建后 `kern` 字节不变
-- [x] 回归覆盖所有表策略拒绝含 CFF hint 算子的字体；记录 SIMLI 单字体 CJK 转 CFF 为 36,556 KB，并建议该字体交付选 TTF（见 README；该测量不代表所有 CJK 字体）。
+- [x] 回归覆盖所有表策略拒绝含 CFF hint 算子的字体；记录 SIMLI 单字体 CJK 转 CFF 为 36,556 KB，仅为单次测量，不代表所有 CJK 字体。
 - [x] 增加元数据写入入口 `SetFontRevision`、`SetVersionString`、`SetCodePageRanges`、`SetFontSelectionFlags`、`RenameSubfamily`；name ID 2/4/5/6/17/18 同步更新，OS/2 v0 在写代码页范围时升级至 v1。
 - [x] 将 README / NuGet README 的 `182` 个 `Drop` 结果明确标为 2026-12-08 历史验收，并指向固定基线和验收记录；不将系统字体诊断作为当前通用覆盖率。
-- [x] 复测 README 标注的 NuGet 0.1.1；net10.0 / net11.0 包引用均可创建 TrueType 并完成 WOFF2 编解码。
 
 ## 已完成
 
@@ -81,7 +77,7 @@
 ### 3. 对照基线
 
 - [x] fontTools 逐字对照 238 个字形（名称/码位/advance/bbox/轮廓点，容差 1e-3；只做语义比对，不做 byte-diff）。
-- [x] 120 个系统 TTF 回归：Strict 115/120，233,755 字形语义无差异（**仅读侧语义比对**；写侧全量覆盖率见上节，78/355，两者不可混用）。
+- [x] 120 个系统 TTF 回归：Strict 115/120，233,755 字形语义无差异（**仅读侧语义比对**；写侧覆盖率见上方「覆盖率口径」，两者不可混用）。
 
 ### 4. 编辑与生成
 
@@ -133,7 +129,7 @@
 
 - [x] 现有 OTF 编辑后重生成 OTF/TTF/WOFF2，fontTools `checkChecksums=2` 复读。
 - [x] 中文、标点、空格、复合字形、异常字体覆盖。
-- [x] `SfntValidationLevel`：默认 `Compatible`（351/352），`Strict` 额外校验目录搜索字段（347/352）。
+- [x] `SfntValidationLevel`：默认 `Compatible`、`Strict` 额外校验目录搜索字段（2026-12-08 历史数据，352 候选：351/352、347/352；当前口径按 356 候选重测）。
 - [x] 公开 API 文档、示例、支持范围、已知取舍。
 - [x] 打包可用（README、logo、LICENSE 入包，仅自用验证）。
 
