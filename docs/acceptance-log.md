@@ -160,3 +160,5 @@ fuzz 回归：固定种子，5,000 个长度 0–256 字节的随机容器、5,0
 | `COLR` / `LTSH` / CFF subroutine / 无效 SFNT 签名（各） | 1 |
 
 该扫描为本机 Windows 字体的临时诊断，不进入仓库语料或 CI；计数不表示丢弃某一表后可通过的字体数。基于这些结果暂不增加 `DropLayout` / `DropLegacy` API，理由与潜在语义损失见 `layout-tables.md`。
+
+`RemoveGlyph` 边界决定：保留现有行为，含并保留 `GDEF`、`GPOS`、`GSUB` 或 `kern` 任一表时拒绝删除；`FontEditorTests` 已分别验证这些布局数据保留时删除会被拒绝。README 与 `layout-tables.md` 明确该限制，不实现隐式 GID 引用重映射。

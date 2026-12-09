@@ -26,7 +26,7 @@
 | P1 | `GPOS` 标记附着 lookup 4/5/6（MarkToBase/Ligature/Mark），锚点 format 1/2/3 | 固定真实字体与文本，用 HarfBuzz 对拍 glyph ID、advance、offset；覆盖率复测，并记录编辑相关字形时的限制 |
 | P1 | `GDEF.AttachList` 点索引附着 | 固定真实字体验证点索引有效性；轮廓改动可能使索引失效，明确拒绝/重建规则并做 HarfBuzz 或独立解析验证 |
 | P1 | 对 `vhea`/`vmtx`/`VORG`、symbol cmap、`COLR`、`BASE`、`kern` 逐项决定保留、丢弃或拒绝 | 每项记录真实字体证据、兼容性与语义影响；文档说明明确 |
-| P1 | 决定 `RemoveGlyph` 与布局表的支持边界：保持拒绝并明确文档，或实现必要的 GID 引用重映射 | 若实现，验证 GDEF/GPOS/GSUB/kern 引用、输出回读及独立排版结果；仅“某字体能删字”不作为验收 |
+| P1 | [x] 决定 `RemoveGlyph` 与布局表的支持边界：保留拒绝并明确文档 | `GDEF`/`GPOS`/`GSUB`/`kern` 均拒绝删除；现有回归覆盖输出与拒绝行为 |
 | P2 | Studio 集成边界：OpenCV 切分、potrace 描摹、`skia-pathops` 布尔、OCR 留 Python 还是 .NET 重做（不阻塞字体库覆盖率） | 每项结论与理由写进集成/架构文档 |
 | P2 | 提示丢弃的断行影响量化（8px ±1px 只有抽样） | 可复现命令 + 对照表 |
 | P2 | `Woff2Encoder` 固定 Q11/window24；CJK 单字体实测 8,129 ms | 先分段测量变换、组装、Brotli 压缩耗时；评估质量/体积取舍后再考虑参数化。WOFF2 使用共享 Brotli 流，不按表独立压缩；只在基准证明可行时并行化独立的预处理阶段 |
@@ -40,7 +40,7 @@
 - [ ] 允许表白名单（`FontEditor.Source.cs:115-140`）过窄：`Drop` 档只额外放行 `VDMX/hdmx/EBDT/EBLC/meta/cvt /fpgm/prep`，`MERG`(26) / `vhea`(22) / `vmtx`(28) / `VORG` / `PCLT` / `JSTF` / `TSIV` / `COLR` / `BASE` 一律拒绝。
 - [ ] `FontEditor.Gpos.cs` 支持 lookup 1/2/7/8，以及 type 9 extension 包装这些类型；尚不支持底层 lookup 4/5/6。主流字体普遍使用标记附着类型，实测有 21 个字体在此类能力处受阻（需用统一语料流水线复核首个失败原因）。
 - [ ] `FontEditor.Source.cs:359` 按声明 `kern` 长度校验：声明与实际 pair 数据不符即拒（实测 8 个微软字体，Corbel 声明 15,196 而 13,453 对需 80,732 字节）；另 5 个因 pair 无序/重复被拒。
-- [ ] `RemoveGlyph`（`FontEditor.cs:277`）只要存在 `GDEF`/`GPOS`/`GSUB`/`kern` 就拒（Candara/Verdana 实测报 `Removing glyphs cannot preserve the source GDEF table.`），"按 Unicode 删字"在真实字体上不可用。
+- [x] `RemoveGlyph`（`FontEditor.cs:277`）只要保留 `GDEF`/`GPOS`/`GSUB`/`kern` 就拒；README 已说明限制，现有回归覆盖四类表。布局表 GID 引用重映射不在本库支持范围内。
 - [ ] 默认 `FontEditor.From()`（`Reject` 档）读不回自己写出的带 `kern` 产物（`Preserve`/`Drop` 可以），自检闭环缺一环。
 - [ ] CFF 带 hint 的字体始终拒绝；CJK 转 CFF 体积失控（SIMLI 36,556 KB），CJK 交付不该走 CFF。
 - [ ] `OS/2` 的 `ulCodePageRange1|2`、`head.fontRevision`、nameID 5、`fsSelection`、子族改名全无写入入口（全库 grep 为 0 处），换字体名/换子族链路直接受影响。
