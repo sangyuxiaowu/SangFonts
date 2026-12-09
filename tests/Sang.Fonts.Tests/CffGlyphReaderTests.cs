@@ -248,6 +248,21 @@ public sealed class CffGlyphReaderTests
         Assert.Equal(new LineSegment(contour.Start), contour.Segments[1]);
     }
 
+    [Fact]
+    public void FontEditorRejectsCffHintOperatorsForEveryTablePolicy()
+    {
+        var source = FontEditor.Create(1000, "CFF Hints", 800, -200).BuildOpenTypeCff();
+        var font = FontWithCharString(
+            [248, 236, 139, 149, 1, 19, 0x80, 149, 159, 21, 169, 139, 5, 14],
+            source);
+
+        Assert.Throws<NotSupportedException>(() => FontEditor.From(font));
+        foreach (var policy in Enum.GetValues<FontEditorTablePolicy>())
+        {
+            Assert.Throws<NotSupportedException>(() => FontEditor.FromWithTablePolicy(font, policy));
+        }
+    }
+
     [Theory]
     [InlineData(7)]
     [InlineData(30)]
@@ -273,14 +288,14 @@ public sealed class CffGlyphReaderTests
         Assert.Throws<NotSupportedException>(() => new CffGlyphReader(unsupported));
     }
 
-    private static SfntFont FontWithCharString(byte[] charString)
-        => FontWithPrivateWidths(charString, 0, 0, 600);
+    private static SfntFont FontWithCharString(byte[] charString, SfntFont? sourceFont = null)
+        => FontWithPrivateWidths(charString, 0, 0, 600, sourceFont: sourceFont);
 
     private static SfntFont FontWithPrivateWidths(
         byte[] charString, int defaultWidthX, int nominalWidthX, ushort advanceWidth,
-        byte[][]? localSubroutines = null, byte[][]? globalSubroutines = null)
+        byte[][]? localSubroutines = null, byte[][]? globalSubroutines = null, SfntFont? sourceFont = null)
     {
-        var font = LoadFont();
+        var font = sourceFont ?? LoadFont();
         var nameIndex = OneEntryIndex([(byte)'x']);
         var stringIndex = new byte[] { 0, 0 };
         var globalSubrIndex = BuildIndex(globalSubroutines ?? []);

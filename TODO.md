@@ -44,7 +44,7 @@
 - [x] 保持损坏 `kern` 的显式拒绝：声明子表长度不足以容纳 pair 数时不尝试修复；回归覆盖长度/数量不匹配。实测 8 个字体属于此类，另 5 个因 pair 无序/重复被拒。
 - [x] `RemoveGlyph`（`FontEditor.cs:277`）只要保留 `GDEF`/`GPOS`/`GSUB`/`kern` 就拒；README 已说明限制，现有回归覆盖四类表。布局表 GID 引用重映射不在本库支持范围内。
 - [x] 明确带 `kern` 产物的默认 `Reject` 导入边界；用显式 `Preserve`/`Drop` 验证自身产物往返 | 默认入口拒绝回归，显式策略重读并重建后 `kern` 字节不变
-- [ ] CFF 带 hint 的字体始终拒绝；CJK 转 CFF 体积失控（SIMLI 36,556 KB），CJK 交付不该走 CFF。
+- [x] 回归覆盖所有表策略拒绝含 CFF hint 算子的字体；记录 SIMLI 单字体 CJK 转 CFF 为 36,556 KB，并建议该字体交付选 TTF（见 README；该测量不代表所有 CJK 字体）。
 - [ ] `OS/2` 的 `ulCodePageRange1|2`、`head.fontRevision`、nameID 5、`fsSelection`、子族改名全无写入入口（全库 grep 为 0 处），换字体名/换子族链路直接受影响。
 - [x] 将 README / NuGet README 的 `182` 个 `Drop` 结果明确标为 2026-12-08 历史验收，并指向固定基线和验收记录；不将系统字体诊断作为当前通用覆盖率。
 - [x] 复测 README 标注的 NuGet 0.1.1；net10.0 / net11.0 包引用均可创建 TrueType 并完成 WOFF2 编解码。
