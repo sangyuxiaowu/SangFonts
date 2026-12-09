@@ -26,7 +26,7 @@
 | P1 | [x] 对 `vhea`/`vmtx`/`VORG`、symbol cmap、`COLR`、`BASE`、`kern` 逐项决定保留、丢弃或拒绝 | 决策、真实字体证据与兼容性影响见 `docs/layout-tables.md` 和验收日志 |
 | P1 | [x] 决定 `RemoveGlyph` 与布局表的支持边界：保留拒绝并明确文档 | `GDEF`/`GPOS`/`GSUB`/`kern` 均拒绝删除；现有回归覆盖输出与拒绝行为 |
 | P2 | [x] `GDEF.AttachList` 附着点列表保留与校验 | coverage/数组数量、偏移、递增点索引和 TrueType 展开轮廓索引均校验；引用字形禁止改轮廓/度量，点索引表拒绝 CFF。合成边界测试 + OFL Noto Sans Devanagari 真实轮廓（测试注入 AttachList；上游字体本身不含该表） |
-| P2 | `Woff2Encoder` 固定 Q11/window24；CJK 单字体实测 8,129 ms | 先分段测量变换、组装、Brotli 压缩耗时；评估质量/体积取舍后再考虑参数化。WOFF2 使用共享 Brotli 流，不按表独立压缩；只在基准证明可行时并行化独立的预处理阶段 |
+| P2 | [x] `Woff2Encoder` Q11/window24 性能分段与取舍 | `SIMLI.TTF` Q11 整体中位数 8.364 s：变换 0.138 s、Brotli 8.109 s、其余校验/组装 0.115 s。Q10 快约 44%、压缩数据增加 1.63%；Q7 快约 95%、增加 6.69%，两者均成功解码且轮廓一致。Brotli 占约 97%，不适合分表并行；因尚无体积预算，保留 Q11 默认且暂不新增质量参数。详见验收记录 |
 | P2 | [x] 将 `FontEditorTests.cs`（拆分前 3,240 行）按职责拆为 partial 测试文件 | `net10.0` 与 `net11.0` 全部测试通过 |
 
 ## 实测缺口与处置

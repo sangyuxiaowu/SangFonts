@@ -189,3 +189,26 @@ Format 2 的点索引以 TrueType 展开后的实际轮廓点数校验；CFF 输
 未找到原生含 AttachList 的可分发真实字体，因此不声称 Noto Sans Devanagari 上游字体原生包含该表。回归在 SIL OFL Noto Sans Devanagari 的真实轮廓上注入一个测试 AttachList：GID 5（`uni0905`）有 71 个展开点，索引 0 有效；fontTools 独立解码同样的 AttachList 字节布局并确认 glyph/point index。合成测试覆盖保护规则、错误 coverage/offset/count、无序/越界点索引及 CFF 输入/输出拒绝；未验证实际排版客户端的 AttachList 行为。
 
 完成后 `dotnet test .\SangFonts.slnx -f net10.0` 与 `dotnet test .\SangFonts.slnx -f net11.0` 各 **360/360** 通过；`python .\tests\coverage.py` 固定语料仍为 **3/3**。Windows 字体扫描未重跑：此前 356 个样本中没有 AttachList，故不据此声称系统字体覆盖率变化。
+
+## 2026-12-09 WOFF2 performance profile
+
+对 `C:\Windows\Fonts\SIMLI.TTF` 做本机分段测量（9,221,160 bytes，SHA-256 `E5A3A1E2E2CB6FEE66D1E7F821B5C04F3AD7792F1E5B3CAC545C2E52173E908D`；不复制或分发字体）。环境为 Windows x64、.NET SDK 11.0.100、.NET 10.0.15；先预热一次，再测 5 次完整 `Woff2Codec.Encode`。分段计时只用于本次诊断，临时测量钩子已移除。
+
+| 阶段 | 中位数 | 观测范围 |
+| --- | ---: | ---: |
+| TrueType `glyf/loca` 变换 | 0.138 s | 0.136–0.189 s |
+| 其余验证、SFNT/WOFF2 组装 | 0.115 s | 0.114–0.123 s |
+| Brotli Q11/window24 | 8.109 s | 8.066–8.841 s |
+| 完整编码 | 8.364 s | 8.318–9.094 s |
+
+Q11 产物为 2,793,118 bytes；Brotli 占完整编码时间约 97%，因此逐表并行不适用。对同一未压缩表流以 window 24 比较 Brotli 质量，每个质量预热后测 3 次；表中体积为压缩流本身（WOFF2 目录和头部另加相同的 92 bytes）：
+
+| Quality | Brotli 中位数 | 压缩流大小 | 相对 Q11 |
+| ---: | ---: | ---: | ---: |
+| 5 | 0.151 s | 3,104,035 bytes | +11.14% |
+| 7 | 0.425 s | 2,979,882 bytes | +6.69% |
+| 9 | 1.102 s | 2,923,906 bytes | +4.69% |
+| 10 | 4.545 s | 2,838,694 bytes | +1.63% |
+| 11 | 8.074 s | 2,793,026 bytes | baseline |
+
+WOFF2 Q7 与 Q10 产物均经 `Woff2Codec.Decode` 成功解码，TrueType 轮廓与 Q11 来源一致；压缩质量不改变字体语义，只改变耗时和体积。Q10 相比 Q11 的压缩耗时约少 44%，压缩流约增 45.7 KB；Q7 约少 95%，约增 186.9 KB。当前没有可接受体积增量或编码时限的产品预算，因此保留 Q11/window24、暂不增加公开参数；若后续明确偏好速度，可据此考虑提供可选质量。单字体、本机结果不外推为其他字体或机器的性能保证。
