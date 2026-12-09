@@ -1,9 +1,29 @@
 using System.Text.Json;
 using Sang.Fonts;
 
+if (args.Length == 3 && args[0] == "--drop-ttf")
+{
+    try
+    {
+        var source = SfntFont.Read(File.ReadAllBytes(args[1]));
+        var editor = FontEditor.FromWithTablePolicy(source, FontEditorTablePolicy.Drop);
+        var output = editor.BuildTrueType().ToArray();
+        _ = FontInfo.Read(SfntFont.Read(output));
+        File.WriteAllBytes(args[2], output);
+        return 0;
+    }
+    catch (Exception exception) when (exception is IOException or InvalidDataException or
+        NotSupportedException or ArgumentException or OverflowException)
+    {
+        Console.Error.WriteLine($"{exception.GetType().Name}: {exception.Message}");
+        return 1;
+    }
+}
+
 if (args.Length != 1)
 {
-    Console.Error.WriteLine("Usage: Sang.Fonts.Baseline <font-file>");
+    Console.Error.WriteLine(
+        "Usage: Sang.Fonts.Baseline <font-file> | Sang.Fonts.Baseline --drop-ttf <font-file> <output-file>");
     return 2;
 }
 

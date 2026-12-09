@@ -1,0 +1,21 @@
+{
+  "dotnetSdkVersion": "11.0.100",
+  "fontToolsVersion": "4.69.1",
+  "pythonVersion": "3.15",
+  "minimumFontCount": 3,
+  "minimumPassRatePercent": 100,
+  "fonts": [
+    {
+      "path": "tests/Sang.Fonts.Tests/Fixtures/latin/base.otf",
+      "sha256": "97c6dea47d907f7166adb06523de0e84c6fd78a0ea7a65e54e9805278f6c6bf5"
+    },
+    {
+      "path": "tests/Sang.Fonts.Tests/Fixtures/latin/base.ttf",
+      "sha256": "b77323213d690e798bc18be3f2d60d5e625361d52d4b1cf82e2b6efdd182a2e5"
+    },
+    {
+      "path": "tests/Sang.Fonts.Tests/Fixtures/latin/fixture-cff.otf",
+      "sha256": "7cf7c2538ead39713b6a3384e7e2270a6e4c3d466ca96186c29e125aba536769"
+    }
+  ]
+}
