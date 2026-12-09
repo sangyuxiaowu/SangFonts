@@ -23,9 +23,9 @@
 | P0 | [x] 建立可复现的覆盖率流水线：固定、可分发且有许可的字体语料，导入+写出+回读+fontTools 校验 | `python tests/coverage.py` 输出 CSV；固定工具/语料版本与基线，低于基线失败；系统字体诊断不作为 CI 输入 |
 | P0 | [x] 在基线重跑后定义表策略：评估 `DropLayout`（`GPOS`/`GSUB`/`GDEF`/`kern`）与 `DropLegacy`（`MERG`/`PCLT`/`JSTF`/`TSIV`/`VORG`/`vhea`/`vmtx`） | 不改变既有 `Reject`/`Preserve`/`Drop` 行为；记录丢弃损失与分组决策；系统字体首因诊断见验收记录 |
 | P1 | [x] `GPOS` 标记附着 lookup 4/5/6（MarkToBase/Ligature/Mark），锚点 format 1/2/3 | OFL Noto Sans Devanagari + `अ़` 经 HarfBuzz 0.57.0 对拍：两字形 `(gid, advance, offset)` 为 `(5,764,0,0)`、`(104,0,-199,94)`，关闭 `blwm` 后 mark offset 为 `(0,0)`；合成测试覆盖 4/5/6、extension、锚点与 Device 边界。2026-12-09 固定语料 3/3、本机诊断 236/356。非空锚点引用字形禁止改轮廓/度量；format 2 点索引按 TrueType 轮廓验证，且拒绝 CFF 输出 |
-| P1 | `GDEF.AttachList` 点索引附着 | 固定真实字体验证点索引有效性；轮廓改动可能使索引失效，明确拒绝/重建规则并做 HarfBuzz 或独立解析验证 |
 | P1 | [x] 对 `vhea`/`vmtx`/`VORG`、symbol cmap、`COLR`、`BASE`、`kern` 逐项决定保留、丢弃或拒绝 | 决策、真实字体证据与兼容性影响见 `docs/layout-tables.md` 和验收日志 |
 | P1 | [x] 决定 `RemoveGlyph` 与布局表的支持边界：保留拒绝并明确文档 | `GDEF`/`GPOS`/`GSUB`/`kern` 均拒绝删除；现有回归覆盖输出与拒绝行为 |
+| P2 | `GDEF.AttachList`：决定支持还是明确拒绝。本机 356 个字体扫描结果为 0 个样本，当前行为是整表拒绝（`FontEditor.Gdef.cs:30`） | 二选一落定。维持拒绝：README 支持范围写明、回归覆盖拒绝行为；若实现：最小合成夹具（2 字形 × 3 点）验点索引边界，不从 FEA 重建真实字体的 AttachList |
 | P2 | `Woff2Encoder` 固定 Q11/window24；CJK 单字体实测 8,129 ms | 先分段测量变换、组装、Brotli 压缩耗时；评估质量/体积取舍后再考虑参数化。WOFF2 使用共享 Brotli 流，不按表独立压缩；只在基准证明可行时并行化独立的预处理阶段 |
 | P2 | [x] 将 `FontEditorTests.cs`（拆分前 3,240 行）按职责拆为 partial 测试文件 | `net10.0` 与 `net11.0` 全部测试通过 |
 
