@@ -30,7 +30,7 @@
 | P2 | Studio 集成边界：OpenCV 切分、potrace 描摹、`skia-pathops` 布尔、OCR 留 Python 还是 .NET 重做（不阻塞字体库覆盖率） | 每项结论与理由写进集成/架构文档 |
 | P2 | 提示丢弃的断行影响量化（8px ±1px 只有抽样） | 可复现命令 + 对照表 |
 | P2 | `Woff2Encoder` 固定 Q11/window24；CJK 单字体实测 8,129 ms | 先分段测量变换、组装、Brotli 压缩耗时；评估质量/体积取舍后再考虑参数化。WOFF2 使用共享 Brotli 流，不按表独立压缩；只在基准证明可行时并行化独立的预处理阶段 |
-| P2 | `FontEditorTests.cs` 2,925 行拆分（低优先） | 下次动它时顺手拆 |
+| P2 | [x] 将 `FontEditorTests.cs`（拆分前 3,240 行）按职责拆为 partial 测试文件 | `net10.0` 与 `net11.0` 各 332 项测试通过 |
 
 ## 实测缺口（2026-12-08 复测）
 
