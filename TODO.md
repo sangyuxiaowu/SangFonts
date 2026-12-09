@@ -44,7 +44,7 @@
 - [x] 明确带 `kern` 产物的默认 `Reject` 导入边界；用显式 `Preserve`/`Drop` 验证自身产物往返 | 默认入口拒绝回归，显式策略重读并重建后 `kern` 字节不变
 - [ ] CFF 带 hint 的字体始终拒绝；CJK 转 CFF 体积失控（SIMLI 36,556 KB），CJK 交付不该走 CFF。
 - [ ] `OS/2` 的 `ulCodePageRange1|2`、`head.fontRevision`、nameID 5、`fsSelection`、子族改名全无写入入口（全库 grep 为 0 处），换字体名/换子族链路直接受影响。
-- [ ] README 的 `182` 个 `Drop` 产物数字是历史覆盖率；确认是否保留为历史说明，或改为引用最新严格口径，并在 NuGet 包 README 中避免将旧数字呈现为当前结果。
+- [x] 将 README / NuGet README 的 `182` 个 `Drop` 结果明确标为 2026-12-08 历史验收，并指向固定基线和验收记录；不将系统字体诊断作为当前通用覆盖率。
 - [ ] 复测 README 标注的当前 NuGet 版本（0.1.1），并同步更新本文件的已验证版本与示例结果。
 - [ ] 与 `HandwritingSegmentation` 统一几何模型：本库已提供共享面积、包围盒、展平、求值、闭合、反转、变换及整轮廓三次转二次，Studio 仍需迁移并验证字体写入闭环；孔洞角色由拓扑分析决定，不在单条轮廓上猜测。
 
